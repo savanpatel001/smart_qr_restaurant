@@ -1,13 +1,17 @@
 # DineFlow QR — Smart QR Restaurant Management System
 
-## Demo Links
+## Demo Links & Access Credentials (Local / Self-Hosted)
 
-| Portal | Demo Link |
-| :--- | :--- |
-| **Customer QR Ordering Website** | http://127.0.0.1:5000/menu |
-| **Kitchen Dashboard (KDS)** | http://127.0.0.1:5000/kitchen/login |
-| **Waiter Floor Desk** | http://127.0.0.1:5000/waiter/login |
-| **Manager Portal** | http://127.0.0.1:5000/manager/login |
+After copying `.env.example` to `.env`, running `python seed.py`, and starting the server (`python run.py`), open these four portals:
+
+| Portal | Demo Link | Username | Password |
+| :--- | :--- | :--- | :--- |
+| **Customer QR Ordering Website** | [http://127.0.0.1:5000/table/tbl-01-a9f4c2](http://127.0.0.1:5000/table/tbl-01-a9f4c2) *(or [Menu](http://127.0.0.1:5000/menu))* | — | No password required (QR guest access) |
+| **Manager Portal** | [http://127.0.0.1:5000/manager/login](http://127.0.0.1:5000/manager/login) | `manager` | `ManagerPass!123` |
+| **Kitchen Dashboard (KDS)** | [http://127.0.0.1:5000/kitchen/login](http://127.0.0.1:5000/kitchen/login) | `kitchen` | `KitchenPass!123` |
+| **Waiter Floor Desk** | [http://127.0.0.1:5000/waiter/login](http://127.0.0.1:5000/waiter/login) | `waiter` | `WaiterPass!123` |
+
+> **Note:** Replace `http://127.0.0.1:5000` with your `BASE_URL` domain when deployed, and change default passwords in `.env` before production use.
 
 ## Setup & Running (Windows / PowerShell)
 
