@@ -1,0 +1,43 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.customers') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.customers') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4">
+  <form method="GET" class="d-flex gap-2">
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" style="max-width: 300px;" placeholder="Filter by customer name or phone...">
+    <button type="submit" class="btn btn-sm btn-dark">{{ t('common.search') }}</button>
+  </form>
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Guest</th>
+          <th>Phone</th>
+          <th>Orders</th>
+          <th>Total Spend</th>
+          <th>Latest Order</th>
+          <th>Last Visit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in customer_rows %}
+        <tr>
+          <td class="fw-semibold">{{ c.name }}</td>
+          <td class="font-mono-num text-muted">{{ c.phone or '-' }}</td>
+          <td class="font-mono-num">{{ c.order_count }}</td>
+          <td class="fw-bold font-mono-num">{{ format_currency(c.total_spent, restaurant.currency) }}</td>
+          <td class="font-mono-num">{{ c.last_order_code }}</td>
+          <td class="text-muted">{{ format_date(c.last_order_at) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No customer records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

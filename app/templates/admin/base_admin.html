@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block body_class %}admin-body{% endblock %}
+
+{% block layout %}
+<aside class="admin-sidebar d-none d-lg-flex p-3">
+  <a href="{{ url_for('customer.home') }}" class="d-flex align-items-center gap-2 text-white text-decoration-none px-2 py-2 mb-3">
+    <span class="brand-mark"><i class="bi bi-qr-code-scan"></i></span>
+    <div>
+      <div class="fw-bold lh-1">{{ restaurant.brand }}</div>
+      <small class="text-secondary" style="font-size: 0.72rem;">{{ t('admin.console_sub') }}</small>
+    </div>
+  </a>
+
+  <div class="text-uppercase text-secondary fw-bold px-2 mb-2" style="font-size: 0.68rem; letter-spacing: 0.08em;">{{ t('admin.operations') }}</div>
+  <nav class="nav flex-column mb-3">
+    <a class="nav-link {% if active_page == 'admin_dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">
+      <i class="bi bi-grid-1x2-fill"></i> {{ t('admin.dashboard') }}
+    </a>
+    <a class="nav-link {% if active_page == 'food_management' %}active{% endif %}" href="{{ url_for('admin.food_management') }}">
+      <i class="bi bi-egg-fried"></i> {{ t('admin.food_management') }}
+    </a>
+    <a class="nav-link {% if active_page == 'table_qr_management' %}active{% endif %}" href="{{ url_for('admin.table_qr_management') }}">
+      <i class="bi bi-qr-code"></i> {{ t('admin.tables_qr') }}
+    </a>
+    <a class="nav-link {% if active_page == 'sales_reports' %}active{% endif %}" href="{{ url_for('admin.sales_reports') }}">
+      <i class="bi bi-bar-chart-line-fill"></i> {{ t('admin.sales_reports') }}
+    </a>
+  </nav>
+
+  <div class="text-uppercase text-secondary fw-bold px-2 mb-2" style="font-size: 0.68rem; letter-spacing: 0.08em;">{{ t('admin.live_panels') }}</div>
+  <nav class="nav flex-column mb-auto">
+    <a class="nav-link" href="{{ url_for('kitchen.dashboard') }}">
+      <i class="bi bi-fire"></i> {{ t('admin.kitchen_display') }}
+    </a>
+    <a class="nav-link" href="{{ url_for('customer.menu') }}">
+      <i class="bi bi-phone"></i> {{ t('admin.customer_menu') }}
+    </a>
+    <a class="nav-link" href="{{ url_for('customer.home') }}">
+      <i class="bi bi-house"></i> {{ t('admin.public_landing') }}
+    </a>
+  </nav>
+
+  <div class="border-top border-secondary border-opacity-25 pt-3 mt-3 px-2">
+    <div class="d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small fw-semibold text-white">{{ session.get('staff_name', 'Admin') }}</div>
+        <div class="text-secondary text-capitalize" style="font-size: 0.74rem;">{{ t('admin.role_session', role=session.get('staff_role', 'admin')) }}</div>
+      </div>
+      <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-light rounded-1" title="{{ t('common.sign_out') }}">
+        <i class="bi bi-box-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+
+<div class="offcanvas offcanvas-start text-white" style="background: var(--df-dark);" tabindex="-1" id="adminMobileNav">
+  <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+    <h5 class="offcanvas-title fw-bold font-display">{{ restaurant.brand }}</h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column">
+    <nav class="nav flex-column gap-1">
+      <a class="nav-link text-white" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-grid-1x2 me-2"></i>{{ t('admin.dashboard') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('admin.food_management') }}"><i class="bi bi-egg-fried me-2"></i>{{ t('admin.food_management') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('admin.table_qr_management') }}"><i class="bi bi-qr-code me-2"></i>{{ t('admin.tables_qr') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('admin.sales_reports') }}"><i class="bi bi-bar-chart-line me-2"></i>{{ t('admin.sales_reports') }}</a>
+      <hr class="border-secondary">
+      <a class="nav-link text-white-50" href="{{ url_for('kitchen.dashboard') }}"><i class="bi bi-fire me-2"></i>{{ t('admin.kitchen_display') }}</a>
+      <a class="nav-link text-white-50" href="{{ url_for('customer.menu') }}"><i class="bi bi-phone me-2"></i>{{ t('admin.customer_menu') }}</a>
+      <a class="nav-link text-white-50" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right me-2"></i>{{ t('common.sign_out') }}</a>
+    </nav>
+  </div>
+</div>
+
+<div class="admin-main">
+  <header class="bg-white px-3 px-sm-4 py-3 d-flex align-items-center justify-content-between sticky-top gap-2" style="border-bottom: 1px solid var(--df-border);">
+    <div class="d-flex align-items-center gap-2 gap-sm-3 min-w-0">
+      <button class="btn btn-outline-secondary d-lg-none rounded-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminMobileNav">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="min-w-0">
+        <h5 class="fw-bold font-display mb-0 text-truncate">{% block admin_heading %}{{ t('admin.dashboard') }}{% endblock %}</h5>
+        <small class="text-muted d-none d-sm-block">{{ t('admin.live_db_sub', restaurant=restaurant.restaurant_name) }}</small>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      {% include "partials/lang_selector.html" %}
+      <a href="{{ url_for('customer.menu') }}" class="btn btn-sm btn-outline-dark rounded-1 d-none d-sm-inline-flex align-items-center">
+        <i class="bi bi-box-arrow-up-right me-1"></i>{{ t('nav.live_menu') }}
+      </a>
+      <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-light border rounded-1 d-none d-md-inline-block">
+        {{ t('common.sign_out') }}
+      </a>
+    </div>
+  </header>
+
+  <div class="p-3 p-sm-4 flex-grow-1">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat if cat != 'message' else 'info' }} alert-dismissible fade show rounded-1 mb-3" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block admin_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

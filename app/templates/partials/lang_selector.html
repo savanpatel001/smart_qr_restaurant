@@ -1,0 +1,27 @@
+{% set active_lang_opt = (supported_languages | selectattr('code', 'equalto', current_lang) | list | first) or supported_languages[0] %}
+<div class="dropdown">
+  <button class="btn {{ lang_btn_class|default('btn-soft-brand btn-sm') }} dropdown-toggle rounded-1 px-2 px-sm-3 d-inline-flex align-items-center gap-1"
+          type="button"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          aria-label="{{ t('common.language') }}"
+          id="langSelectorBtn">
+    <i class="bi bi-translate"></i>
+    <span class="d-none d-sm-inline">{{ active_lang_opt.native_name }}</span>
+    <span class="d-inline d-sm-none">{{ active_lang_opt.short_label }}</span>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-1" style="border-color: var(--df-beige) !important;">
+    <li class="dropdown-header small text-muted">{{ t('common.choose_language') }}</li>
+    {% for opt in supported_languages %}
+    <li>
+      <a class="dropdown-item d-flex align-items-center justify-content-between gap-3 {% if opt.code == current_lang %}fw-semibold{% endif %}"
+         style="{% if opt.code == current_lang %}background-color: var(--df-olive); color: #ffffff;{% endif %}"
+         href="{{ url_for('customer.set_language', lang=opt.code, next=request.full_path.rstrip('?')) }}"
+         data-set-lang="{{ opt.code }}">
+        <span>{{ opt.native_name }}</span>
+        {% if opt.code == current_lang %}<i class="bi bi-check2"></i>{% endif %}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</div>

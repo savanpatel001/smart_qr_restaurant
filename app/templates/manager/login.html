@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ t('manager.login_title') }} — {{ restaurant.brand }}{% endblock %}
+
+{% block layout %}
+<div class="min-vh-100 d-flex align-items-center py-5" style="background: #0f172a;">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-5">
+        <div class="card border-0 shadow-lg rounded-2 overflow-hidden">
+          <div class="p-4 text-white" style="background: #1e293b; border-bottom: 1px solid #334155;">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div class="d-flex align-items-center gap-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 42px; height: 42px; background: #0d9488; color: #fff;">
+                  <i class="bi bi-shield-check fs-5"></i>
+                </span>
+                <div>
+                  <h4 class="fw-bold mb-0 font-display">{{ t('manager.login_title') }}</h4>
+                  <small class="text-secondary">{{ restaurant.restaurant_name }} &middot; {{ t('manager.brand_sub') }}</small>
+                </div>
+              </div>
+              {% set lang_btn_class = 'btn-outline-light btn-sm' %}
+              {% include "partials/lang_selector.html" %}
+            </div>
+          </div>
+
+          <div class="p-4 p-lg-5 bg-white">
+            <span class="badge rounded-1 px-2 py-1 mb-3" style="background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4;">
+              <i class="bi bi-lock-fill me-1"></i>{{ t('manager.login_badge') }}
+            </span>
+            <p class="text-muted small mb-4">{{ t('manager.login_subtitle') }}</p>
+
+            {% if error %}
+            <div class="alert alert-danger rounded-1 py-2 small" role="alert">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ error }}
+            </div>
+            {% endif %}
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for cat, msg in messages %}
+                  <div class="alert alert-{{ cat if cat != 'message' else 'info' }} rounded-1 py-2 small" role="alert">{{ msg }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('manager.login', next=request.args.get('next', '')) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="mb-3">
+                <label for="mgrUsername" class="form-label small fw-semibold">{{ t('auth.username_label') }}</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light"><i class="bi bi-person-badge"></i></span>
+                  <input type="text" id="mgrUsername" name="username" class="form-control" placeholder="manager" required autofocus>
+                </div>
+              </div>
+              <div class="mb-4">
+                <label for="mgrPassword" class="form-label small fw-semibold">{{ t('auth.password_label') }}</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light"><i class="bi bi-key"></i></span>
+                  <input type="password" id="mgrPassword" name="password" class="form-control" required>
+                  <button type="button" class="btn btn-outline-secondary" id="mgrTogglePwd" aria-label="Show password">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="btn w-100 btn-lg text-white fw-semibold" style="background: #0d9488;">
+                <i class="bi bi-shield-lock me-2"></i>{{ t('auth.sign_in_btn') }}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const btn = document.getElementById("mgrTogglePwd");
+    const inp = document.getElementById("mgrPassword");
+    btn?.addEventListener("click", () => {
+      const hidden = inp.type === "password";
+      inp.type = hidden ? "text" : "password";
+      btn.innerHTML = hidden ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+    });
+  })();
+</script>
+{% endblock %}

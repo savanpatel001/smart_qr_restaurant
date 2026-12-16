@@ -1,0 +1,127 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ t('admin.tables_qr') }} — {{ restaurant.brand }}{% endblock %}
+{% block admin_heading %}{{ t('admin.tables_heading') }}{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h5 class="fw-bold mb-0">{{ t('admin.floor_tables_count', count=tables|length) }}</h5>
+    <small class="text-muted">{{ t('admin.tables_sub') }}</small>
+    <div class="small mt-1">
+      <span class="badge border rounded-1 px-3 py-1" style="background: var(--df-white); color: var(--df-dark); border-color: var(--df-border) !important;">
+        <i class="bi bi-wifi me-1" style="color: var(--df-primary);"></i>{{ t('admin.qr_base_label') }} <code class="ms-1">{{ qr_base_url }}</code>
+      </span>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="POST" action="{{ url_for('admin.regenerate_all_table_qrs') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-dark rounded-1">
+        <i class="bi bi-arrow-repeat me-1"></i>{{ t('admin.regenerate_all_qr') }}
+      </button>
+    </form>
+    <button type="button" class="btn btn-brand rounded-1" data-bs-toggle="modal" data-bs-target="#addTableModal">
+      <i class="bi bi-plus-lg me-1"></i>{{ t('admin.add_table_qr') }}
+    </button>
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for tbl in tables %}
+  <div class="col-md-6 col-xl-4">
+    <div class="df-card p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+          <span class="badge text-white fs-6 px-3 py-2 mb-1 rounded-1" style="background: var(--df-dark);">{{ tbl.table_number }}</span>
+          <div class="small text-muted mt-1">{{ tbl.zone }} &middot; {{ t('admin.seats', count=tbl.capacity) }}</div>
+        </div>
+        <form method="POST" action="{{ url_for('admin.update_table_status', table_id=tbl.id) }}" class="d-flex gap-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <select name="status" class="form-select form-select-sm rounded-1" onchange="this.form.submit()">
+            {% for st in ['Available', 'Occupied', 'Reserved'] %}
+            <option value="{{ st }}" {% if tbl.status == st %}selected{% endif %}>{{ t('table_status.' + st) }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+
+      <div class="rounded-1 p-3 text-center border mb-3" style="background: var(--df-cream); border-color: var(--df-border) !important;">
+        {% if tbl.qr_image_path %}
+        <img src="{{ url_for('static', filename=tbl.qr_image_path) }}" alt="QR {{ tbl.table_number }}"
+             class="rounded-1 bg-white p-1 border" width="150" height="150">
+        {% endif %}
+        <div class="small font-mono-num text-muted mt-2">{{ t('admin.qr_token_label') }} {{ tbl.qr_token }}</div>
+        {% set table_qr_url = qr_urls.get(tbl.id, url_for('customer.scan_table_qr', qr_token=tbl.qr_token)) %}
+        <div class="text-muted text-truncate mt-1" style="font-size: 0.72rem;" title="{{ table_qr_url }}">
+          {{ t('admin.qr_url_label') }} {{ table_qr_url }}
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-auto">
+        <a href="{{ url_for('customer.scan_table_qr', qr_token=tbl.qr_token) }}" class="btn btn-soft-brand btn-sm flex-grow-1">
+          <i class="bi bi-box-arrow-up-right me-1"></i>{{ t('admin.test_scan') }}
+        </a>
+        {% if tbl.qr_image_path %}
+        <a href="{{ url_for('static', filename=tbl.qr_image_path) }}" download="QR_{{ tbl.table_number }}.png" class="btn btn-outline-dark btn-sm rounded-1">
+          <i class="bi bi-download"></i>
+        </a>
+        {% endif %}
+        <form method="POST" action="{{ url_for('admin.regenerate_table_qr', table_id=tbl.id) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-secondary btn-sm rounded-1">
+            <i class="bi bi-arrow-repeat"></i>
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.delete_table', table_id=tbl.id) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-light border text-danger btn-sm rounded-1">
+            <i class="bi bi-trash3"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="df-card p-5 text-center text-muted">{{ t('admin.no_tables') }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="addTableModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content rounded-1 shadow-sm" style="border: 1px solid var(--df-border);" method="POST" action="{{ url_for('admin.create_table') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">{{ t('admin.add_table_title') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">{{ t('admin.table_number_label') }}</label>
+            <input type="text" name="table_number" class="form-control rounded-1" placeholder="T-07" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">{{ t('admin.seating_capacity') }}</label>
+            <input type="number" name="capacity" min="1" max="24" value="4" class="form-control rounded-1" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">{{ t('admin.dining_zone') }}</label>
+            <select name="zone" class="form-select rounded-1">
+              <option value="Main Dining">Main Dining</option>
+              <option value="Window Lounge">Window Lounge</option>
+              <option value="Patio Terrace">Patio Terrace</option>
+              <option value="Private Booth">Private Booth</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light rounded-1" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-brand rounded-1 px-4">{{ t('admin.create_table_btn') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

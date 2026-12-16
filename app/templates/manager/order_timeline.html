@@ -1,0 +1,73 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}Order Timeline {{ timeline.order_code }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}Order Lifecycle Timeline &middot; {{ timeline.order_code }}{% endblock %}
+
+{% block mgr_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <a href="{{ url_for('manager.orders') }}" class="btn btn-sm btn-outline-dark">
+    <i class="bi bi-arrow-left me-1"></i>Back to Orders
+  </a>
+  <span class="badge bg-light text-dark border font-mono-num">Timezone: {{ timeline.timezone }}</span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="mgr-card p-3">
+      <div class="small text-muted">Order ID / Table</div>
+      <div class="fw-bold fs-5 font-mono-num">{{ timeline.order_code }}</div>
+      <div class="small text-muted">Table {{ timeline.table_number }} &middot; {{ timeline.customer_name }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="mgr-card p-3">
+      <div class="small text-muted">Order / Payment Status</div>
+      <div class="fw-bold fs-5">{{ timeline.status }}</div>
+      <div class="small text-muted">Payment: {{ timeline.payment_status }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="mgr-card p-3 border-start border-info border-3">
+      <div class="small text-muted">Kitchen Preparation Duration</div>
+      <div class="fw-bold fs-4 font-mono-num">{{ timeline.prep_duration }}</div>
+      <div class="small text-muted">Prep Start &rarr; Food Ready</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="mgr-card p-3 border-start border-success border-3">
+      <div class="small text-muted">Total Order Duration</div>
+      <div class="fw-bold fs-4 font-mono-num">{{ timeline.total_duration }}</div>
+      <div class="small text-muted">Order Placed &rarr; Completed</div>
+    </div>
+  </div>
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom">
+    <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-2"></i>Accurate Lifecycle Timestamps ({{ timeline.timezone }})</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Milestone Stage</th>
+          <th>Status</th>
+          <th>Recorded Time (Asia/Kolkata IST)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for step in timeline.milestones %}
+        <tr>
+          <td class="fw-semibold">{{ step.label }}</td>
+          <td>
+            <span class="badge {% if step.reached %}bg-success-subtle text-success{% else %}bg-light text-muted border{% endif %}">
+              {{ 'Recorded' if step.reached else 'Pending' }}
+            </span>
+          </td>
+          <td class="font-mono-num {% if not step.reached %}text-muted{% endif %}">{{ step.display }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

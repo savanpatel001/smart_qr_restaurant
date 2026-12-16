@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ t('waiter_desk.title') }} — {{ restaurant.restaurant_name }}{% endblock %}
+{% block body_class %}kds-body{% endblock %}
+
+{% block layout %}
+<header class="kds-header px-3 px-lg-4 py-3 sticky-top">
+  <div class="container-fluid d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <div class="d-flex align-items-center gap-2">
+        <h5 class="fw-bold mb-0 text-white font-display">{{ t('waiter_desk.title') }}</h5>
+        <span id="waiterConnStatus" class="badge bg-warning text-dark rounded-1 px-2 py-1" style="font-size: 0.72rem;" data-state="reconnecting">
+          <i class="bi bi-arrow-repeat me-1"></i>Reconnecting...
+        </span>
+      </div>
+      <small style="color: var(--df-beige);">{{ restaurant.restaurant_name }} &middot; {{ session.get('staff_name', 'Waiter') }}</small>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" id="waiterSoundToggle" class="btn btn-sm btn-outline-light rounded-1" title="Toggle alert sound">
+        <i class="bi {% if current_staff and not current_staff.sound_alerts_enabled %}bi-volume-mute{% else %}bi-volume-up{% endif %}"></i>
+      </button>
+      {% set lang_btn_class = 'btn-outline-light btn-sm' %}
+      {% include "partials/lang_selector.html" %}
+      <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-light rounded-1">{{ t('common.sign_out') }}</a>
+    </div>
+  </div>
+</header>
+
+<main class="container-fluid px-3 px-lg-4 py-4 df-page-enter" id="waiterDeskRoot">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat if cat != 'message' else 'info' }} alert-dismissible fade show rounded-1 mb-3 small">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="df-card p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0">
+            <i class="bi bi-bell-fill text-warning me-2"></i>{{ t('waiter_desk.open_calls') }} (<span id="waiterCallsCount">{{ waiter_calls|length }}</span>)
+          </h6>
+        </div>
+        <div id="waiterCallsList">
+          {% for call in waiter_calls %}
+          {% set is_high_prio = call.reason in ['bill_request', 'allergy_menu'] %}
+          <div class="border rounded-1 p-3 mb-2 bg-white df-slide-in {% if is_high_prio %}border-warning{% endif %}" data-waiter-badge data-waiter-call-id="{{ call.id }}" data-status="{{ call.status }}">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="small d-flex flex-wrap align-items-center gap-2">
+                <span class="badge text-white font-mono-num px-2 py-1" style="background: var(--df-charcoal);">{{ call.table.table_number }}</span>
+                <span class="badge rounded-1 {% if is_high_prio %}bg-danger-subtle text-danger{% else %}badge-olive{% endif %}">{{ 'High Priority' if is_high_prio else 'Normal' }}</span>
+                <span class="fw-semibold">{{ translate_waiter_reason(call.reason) }}</span>
+                {% if call.note %}<span class="text-muted">({{ call.note }})</span>{% endif %}
+                <span class="text-muted font-mono-num">({{ call.created_at.strftime('%I:%M %p') }})</span>
+              </div>
+              <span class="badge bg-dark-subtle text-dark font-mono-num" data-call-status-badge>{{ call.status }}</span>
+            </div>
+            <div class="d-flex flex-wrap gap-1 mt-2">
+              <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" data-call-action="Accepted" data-call-id="{{ call.id }}">Accept</button>
+              <button type="button" class="btn btn-xs btn-outline-info py-0 px-2" style="font-size: 0.72rem;" data-call-action="In Progress" data-call-id="{{ call.id }}">In Progress</button>
+              <button type="button" class="btn btn-xs btn-brand py-0 px-2" style="font-size: 0.72rem;" data-call-action="Resolved" data-call-id="{{ call.id }}">{{ t('kitchen.done_btn') }}</button>
+              <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2" style="font-size: 0.72rem;" data-call-action="Cancelled" data-call-id="{{ call.id }}">{{ t('common.cancel') }}</button>
+            </div>
+          </div>
+          {% else %}
+          <p class="text-muted small mb-0" id="waiterCallsEmpty">No open waiter calls.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="df-card p-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-receipt me-2" style="color: var(--df-olive);"></i>{{ t('waiter_desk.open_bills') }} (<span id="waiterBillsCount">{{ bill_requests|length }}</span>)</h6>
+        <div id="waiterBillsList">
+          {% for req in bill_requests %}
+          <div class="border rounded-1 p-2 px-3 mb-2 d-flex justify-content-between align-items-center bg-white" data-bill-badge data-bill-id="{{ req.id }}">
+            <div class="small">
+              <strong>{{ req.table.table_number }}</strong> {% if req.order %}({{ req.order.order_code }}){% endif %} &middot; {{ req.payment_preference }}
+              {% if req.note %}<span class="text-muted">({{ req.note }})</span>{% endif %}
+            </div>
+            <button type="button" class="btn btn-sm btn-brand" data-resolve-bill="{{ req.id }}">{{ t('bill.mark_delivered') }}</button>
+          </div>
+          {% else %}
+          <p class="text-muted small mb-0" id="waiterBillsEmpty">No pending bill requests.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="df-card p-4 mb-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-chat-square-text me-2"></i>{{ t('waiter_desk.assigned_requests') }} (<span id="waiterRequestsCount">{{ assigned_requests|length }}</span>)</h6>
+        <div id="waiterAssignedReqList">
+          {% for r in assigned_requests %}
+          <div class="border rounded-1 p-3 mb-3 bg-white" data-cust-req-id="{{ r.id }}">
+            <div class="d-flex justify-content-between small mb-1">
+              <strong>{{ r.request_code }} &middot; {{ r.table.table_number if r.table else '' }}</strong>
+              <span class="badge bg-secondary" data-cust-req-status>{{ r.status }}</span>
+            </div>
+            <div class="fw-semibold small">{{ r.subject }}</div>
+            <div class="text-muted small mb-2">{{ r.message }}</div>
+            <form method="POST" action="{{ url_for('waiter.update_assigned_request', req_id=r.id) }}" class="d-flex flex-wrap gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="status" class="form-select form-select-sm" style="width: 140px;">
+                {% for st in ['Assigned', 'Accepted', 'In Progress', 'Resolved', 'Cancelled'] %}
+                <option value="{{ st }}" {% if r.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <input type="text" name="customer_reply" value="{{ r.customer_reply }}" placeholder="Reply to guest..." class="form-control form-control-sm flex-grow-1">
+              <button type="submit" class="btn btn-sm btn-dark">Update</button>
+            </form>
+          </div>
+          {% else %}
+          <p class="text-muted small mb-0" id="waiterRequestsEmpty">{{ t('waiter_desk.no_assigned_requests') }}</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="df-card p-4">
+        <h6 class="fw-bold mb-3">{{ t('waiter_desk.floor_tables') }}</h6>
+        <div class="row g-2">
+          {% for tbl in tables %}
+          <div class="col-6">
+            <form method="POST" action="{{ url_for('waiter.update_table_status', table_id=tbl.id) }}" class="border rounded-1 p-2 bg-white">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="d-flex justify-content-between align-items-center small mb-1">
+                <strong class="font-mono-num">{{ tbl.table_number }}</strong>
+                <span class="text-muted">{{ tbl.zone }}</span>
+              </div>
+              <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                {% for st in ['Available', 'Occupied', 'Reserved'] %}
+                <option value="{{ st }}" {% if tbl.status == st %}selected{% endif %}>{{ t('table_status.' + st) }}</option>
+                {% endfor %}
+              </select>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/waiter_realtime.js') }}"></script>
+{% endblock %}

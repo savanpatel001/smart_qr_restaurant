@@ -1,0 +1,87 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.orders') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.orders') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4">
+  <form method="GET" class="d-flex flex-wrap gap-2">
+    <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" style="width: 240px;" placeholder="Order code or guest name...">
+    <select name="status" class="form-select form-select-sm" style="width: 160px;">
+      <option value="">All Statuses</option>
+      {% for st in ['Pending','Preparing','Ready','Completed','Cancelled'] %}
+      <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ t('status.' + st) }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm btn-dark">Filter</button>
+  </form>
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>{{ t('admin.order_id') }}</th>
+          <th>{{ t('common.table') }}</th>
+          <th>{{ t('admin.guest') }}</th>
+          <th>{{ t('admin.status') }}</th>
+          <th>{{ t('admin.payment') }}</th>
+          <th>Prep / Total</th>
+          <th class="text-end">{{ t('track.total') }}</th>
+          <th class="text-end">{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in orders %}
+        {% set is_delayed = order.status in ['Pending', 'Preparing'] and order.created_at <= cutoff %}
+        <tr>
+          <td class="fw-bold font-mono-num">
+            {{ order.order_code }}
+            {% if is_delayed %}<span class="badge bg-danger ms-1">DELAYED</span>{% endif %}
+          </td>
+          <td>{{ order.table.table_number }}</td>
+          <td>{{ order.customer_name }}</td>
+          <td><span class="badge bg-dark-subtle text-dark">{{ t('status.' + order.status) }}</span></td>
+          <td>{{ order.payment.status if order.payment else 'Unpaid' }}</td>
+          <td class="font-mono-num text-muted" style="font-size: 0.76rem;">
+            Prep: {{ order.prep_duration_display }} &middot; Total: {{ order.total_duration_display }}
+          </td>
+          <td class="text-end fw-bold font-mono-num">{{ format_currency(order.total_amount, restaurant.currency) }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('manager.order_timeline', order_code=order.order_code) }}" class="btn btn-sm btn-outline-secondary">Timeline</a>
+            {% if order.status == 'Pending' %}
+            <form method="POST" action="{{ url_for('manager.update_order_status', order_code=order.order_code) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="status" value="Preparing">
+              <button type="submit" class="btn btn-sm btn-outline-primary">Preparing</button>
+            </form>
+            {% elif order.status == 'Preparing' %}
+            <form method="POST" action="{{ url_for('manager.update_order_status', order_code=order.order_code) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="status" value="Ready">
+              <button type="submit" class="btn btn-sm btn-outline-success">Ready</button>
+            </form>
+            {% elif order.status == 'Ready' %}
+            <form method="POST" action="{{ url_for('manager.update_order_status', order_code=order.order_code) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="status" value="Completed">
+              <button type="submit" class="btn btn-sm btn-outline-dark">Complete</button>
+            </form>
+            {% endif %}
+            {% if order.status in ['Pending', 'Preparing'] %}
+            <form method="POST" action="{{ url_for('manager.update_order_status', order_code=order.order_code) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="status" value="Cancelled">
+              <button type="submit" class="btn btn-sm btn-outline-danger">{{ t('common.cancel') }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">{{ t('admin.no_orders') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

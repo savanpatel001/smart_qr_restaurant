@@ -1,0 +1,196 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ t('admin.dashboard') }} — {{ restaurant.brand }}{% endblock %}
+{% block admin_heading %}{{ t('admin.overview_heading') }}{% endblock %}
+
+{% block admin_content %}
+<div class="row g-4 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="kpi-icon"><i class="bi bi-currency-dollar"></i></div>
+      </div>
+      <div class="text-muted small fw-semibold">{{ t('admin.total_revenue') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ report.kpis.gross_revenue }}</div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="kpi-icon"><i class="bi bi-receipt"></i></div>
+        <span class="badge rounded-1" style="background: var(--df-surface-muted); color: var(--df-primary); border: 1px solid var(--df-border);">{{ t('admin.paid_badge', count=report.kpis.paid_orders) }}</span>
+      </div>
+      <div class="text-muted small fw-semibold">{{ t('admin.orders_processed') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ report.kpis.total_orders }}</div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="kpi-icon"><i class="bi bi-grid-3x3-gap-fill"></i></div>
+        <span class="badge rounded-1 text-white" style="background: var(--df-dark);">{{ occupied_count }}/{{ tables|length }}</span>
+      </div>
+      <div class="text-muted small fw-semibold">{{ t('admin.occupied_tables') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ t('admin.active_count', count=occupied_count) }}</div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></div>
+      </div>
+      <div class="text-muted small fw-semibold">{{ t('admin.avg_order_value') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ report.kpis.avg_order_value }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xxl-8">
+    <div class="df-card overflow-hidden">
+      <div class="p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="fw-bold mb-0">{{ t('admin.orders_queue_title') }}</h5>
+          <small class="text-muted">{{ t('admin.orders_queue_sub') }}</small>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('kitchen.dashboard') }}" class="btn btn-sm btn-dark rounded-1">{{ t('admin.open_kds') }}</a>
+          <a href="{{ url_for('admin.sales_reports') }}" class="btn btn-sm btn-outline-secondary rounded-1">{{ t('admin.full_reports') }}</a>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-clean mb-0">
+          <thead>
+            <tr>
+              <th>{{ t('admin.order_id') }}</th>
+              <th>{{ t('common.table') }}</th>
+              <th>{{ t('admin.guest') }}</th>
+              <th>{{ t('admin.kitchen') }}</th>
+              <th>{{ t('admin.payment') }}</th>
+              <th class="text-end">{{ t('track.total') }}</th>
+              <th class="text-end">{{ t('common.actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for order in orders %}
+            {% set pstatus = order.payment.status if order.payment else 'Unpaid' %}
+            <tr>
+              <td class="fw-bold font-mono-num text-nowrap">{{ order.order_code }}</td>
+              <td><span class="badge bg-light text-dark border text-nowrap">{{ order.table.table_number }}</span></td>
+              <td class="small">{{ order.customer_name }}</td>
+              <td>
+                <span class="badge rounded-1 px-2 py-1 text-nowrap
+                  {% if order.status == 'Pending' %}bg-warning text-dark
+                  {% elif order.status == 'Preparing' %}bg-info text-dark
+                  {% elif order.status == 'Ready' %}bg-success
+                  {% else %}bg-secondary{% endif %}">
+                  {{ t('status.' + order.status) }}
+                </span>
+              </td>
+              <td>
+                <span class="badge rounded-1 text-nowrap
+                  {% if pstatus == 'Paid' %}bg-success-subtle text-success
+                  {% elif 'Pending' in pstatus %}bg-warning-subtle text-warning-emphasis
+                  {% else %}bg-light text-dark border{% endif %}">
+                  {{ t('payment_status.' + pstatus) }}
+                </span>
+              </td>
+              <td class="text-end fw-bold font-mono-num text-nowrap">{{ format_currency(order.total_amount, restaurant.currency) }}</td>
+              <td class="text-end text-nowrap">
+                <div class="d-inline-flex gap-1">
+                  {% if pstatus != 'Paid' and order.status != 'Cancelled' %}
+                  <form method="POST" action="{{ url_for('admin.settle_order_payment', order_code=order.order_code) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="payment_method" value="counter_cash">
+                    <button type="submit" class="btn btn-sm btn-brand rounded-1 text-nowrap">{{ t('admin.mark_paid') }}</button>
+                  </form>
+                  {% endif %}
+                  <a href="{{ url_for('customer.track_order', code=order.order_code) }}" class="btn btn-sm btn-light border rounded-1 text-nowrap">{{ t('common.view') }}</a>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-4">{{ t('admin.no_orders') }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xxl-4">
+    <div class="row g-4">
+      <div class="col-md-6 col-xxl-12">
+        <div class="df-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">{{ t('admin.floor_status') }}</h6>
+        <a href="{{ url_for('admin.table_qr_management') }}" class="small text-decoration-none fw-semibold" style="color: var(--df-primary);">{{ t('admin.manage_qr') }} &rarr;</a>
+      </div>
+      <div class="row g-2">
+        {% for tbl in tables %}
+        <div class="col-6">
+          <div class="p-2 px-3 rounded-1 border d-flex justify-content-between align-items-center gap-1" style="background: var(--df-cream); border-color: var(--df-border) !important;">
+            <div class="min-w-0">
+              <div class="fw-bold small text-nowrap">{{ tbl.table_number }}</div>
+              <div class="text-muted text-nowrap" style="font-size: 0.72rem;">{{ t('admin.seats', count=tbl.capacity) }}</div>
+            </div>
+            <span class="badge rounded-1
+              {% if tbl.status == 'Occupied' %}bg-danger-subtle text-danger
+              {% elif tbl.status == 'Available' %}bg-success-subtle text-success
+              {% else %}bg-warning-subtle text-warning-emphasis{% endif %}">
+              {{ t('table_status.' + tbl.status) }}
+            </span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+        </div>
+      </div>
+
+    <div class="col-md-6 col-xxl-12">
+    <div class="df-card p-4 h-100 mb-4" id="adminBillRequestsCard">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-receipt me-2" style="color: var(--df-primary);"></i>{{ t('bill.open_requests') }}</h6>
+        <span class="badge rounded-1 text-white" style="background: var(--df-dark);" id="adminBillCount">{{ bill_requests|length }}</span>
+      </div>
+      <div id="adminBillRequestsList">
+        {% for req in bill_requests %}
+        <div data-bill-badge class="p-2 px-3 rounded-1 border mb-2 d-flex justify-content-between align-items-center gap-2" style="background: var(--df-cream); border-color: var(--df-border) !important;">
+          <div class="small">
+            <strong>{{ req.table.table_number }}</strong>
+            {% if req.order %}&middot; <span class="font-mono-num">{{ req.order.order_code }}</span>{% endif %}
+            <div class="text-muted" style="font-size: 0.74rem;">{{ req.payment_preference }}{% if req.note %} &middot; {{ req.note }}{% endif %}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-brand rounded-1 text-nowrap" data-resolve-bill="{{ req.id }}">{{ t('bill.mark_delivered') }}</button>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0" id="adminBillEmpty">{{ t('bill.none_open') }}</p>
+        {% endfor %}
+      </div>
+    </div>
+    </div>
+
+    <div class="col-md-6 col-xxl-12">
+    <div class="df-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-star me-2" style="color: var(--df-primary);"></i>{{ t('admin.recent_reviews') }}</h6>
+      {% for rev in reviews %}
+      <div class="p-3 rounded-1 border mb-2" style="background: var(--df-cream); border-color: var(--df-border) !important;">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong class="small">{{ rev.customer_name }}</strong>
+          <span class="small" style="color: var(--df-primary);">
+            {% for _ in range(rev.rating) %}<i class="bi bi-star-fill me-1"></i>{% endfor %}
+          </span>
+        </div>
+        <div class="small text-muted">{{ rev.comment or '' }}</div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">{{ t('admin.no_reviews') }}</p>
+      {% endfor %}
+    </div>
+    </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

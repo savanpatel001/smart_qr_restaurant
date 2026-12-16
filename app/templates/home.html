@@ -1,0 +1,173 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}{{ restaurant.restaurant_name }} — {{ t('common.app_name') }}{% endblock %}
+
+{% block content %}
+<section class="df-hero py-5">
+  <div class="container py-lg-3">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-6">
+        <div class="hero-eyebrow mb-3">
+          <i class="bi bi-qr-code-scan"></i>
+          <span>{{ t('home.hero_badge') }}</span>
+        </div>
+        <h1 class="display-4 font-display mb-3" style="line-height: 1.08;">
+          {{ t('home.hero_title_1') }} <span style="color: var(--df-olive);">{{ t('home.hero_title_highlight') }}</span>
+        </h1>
+        <p class="lead text-muted mb-4" style="font-size: 1.05rem;">
+          {{ t('home.hero_subtitle', restaurant=restaurant.restaurant_name, brand=restaurant.brand) }}
+        </p>
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+          <a href="{{ url_for('customer.menu', table=active_table) }}" class="btn btn-brand btn-lg px-4">
+            <i class="bi bi-journal-text me-2"></i>{{ t('home.open_menu_btn') }}
+          </a>
+          <a href="{{ url_for('customer.track_order') }}" class="btn btn-outline-brand btn-lg px-4">
+            <i class="bi bi-broadcast me-2"></i>{{ t('nav.track_order') }}
+          </a>
+          <button type="button" class="btn btn-soft-brand btn-lg px-4" data-bs-toggle="modal" data-bs-target="#customerRequestModal">
+            <i class="bi bi-chat-square-text me-2"></i>{{ t('nav.feedback_request') }}
+          </button>
+        </div>
+
+        {% if tables %}
+        <div class="df-card p-3">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="small fw-semibold text-muted">
+              <i class="bi bi-upc-scan me-1" style="color: var(--df-olive);"></i>{{ t('home.simulate_qr') }}
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for tbl in tables %}
+              <a href="{{ url_for('customer.scan_table_qr', qr_token=tbl.qr_token) }}"
+                 class="btn btn-sm {% if tbl.table_number == active_table %}btn-charcoal{% else %}btn-soft-brand{% endif %} px-3 font-mono-num">
+                {{ tbl.table_number }}
+              </a>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="col-lg-6">
+        <div class="hero-visual-frame">
+          <img src="{{ url_for('static', filename='images/hero-dining.jpg') }}"
+               alt="{{ restaurant.restaurant_name }}">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
+      <div>
+        <span class="text-uppercase small fw-bold" style="color: var(--df-olive); letter-spacing: 0.06em;">{{ t('home.panels_eyebrow') }}</span>
+        <h2 class="h1 font-display mb-0">{{ t('home.panels_title') }}</h2>
+      </div>
+      <a href="{{ url_for('customer.menu') }}" class="text-decoration-none fw-semibold small" style="color: var(--df-olive);">
+        {{ t('home.browse_full_menu') }} <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="df-card df-card-hover p-4 h-100 d-flex flex-column">
+          <div class="kpi-icon mb-3"><i class="bi bi-phone"></i></div>
+          <h5 class="fw-bold mb-2">{{ t('home.panel1_title') }}</h5>
+          <p class="text-muted small flex-grow-1">{{ t('home.panel1_desc') }}</p>
+          <div class="d-flex gap-2 pt-2">
+            <a href="{{ url_for('customer.menu') }}" class="btn btn-brand btn-sm px-3">{{ t('nav.digital_menu') }}</a>
+            <a href="{{ url_for('customer.track_order') }}" class="btn btn-soft-brand btn-sm px-3">{{ t('nav.track_order') }}</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="df-card df-card-hover p-4 h-100 d-flex flex-column">
+          <div class="kpi-icon mb-3"><i class="bi bi-broadcast"></i></div>
+          <h5 class="fw-bold mb-2">{{ t('nav.track_order') }}</h5>
+          <p class="text-muted small flex-grow-1">{{ t('track.live_status_eyebrow') }}</p>
+          <div class="pt-2">
+            <a href="{{ url_for('customer.track_order') }}" class="btn btn-charcoal btn-sm px-3">{{ t('nav.track_order') }}</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="df-card df-card-hover p-4 h-100 d-flex flex-column">
+          <div class="kpi-icon mb-3"><i class="bi bi-bell"></i></div>
+          <h5 class="fw-bold mb-2">{{ t('nav.call_waiter') }} &amp; {{ t('nav.request_bill') }}</h5>
+          <p class="text-muted small flex-grow-1">{{ t('requests.modal_desc', table=active_table|default('T-01')) }}</p>
+          <div class="d-flex flex-wrap gap-2 pt-2">
+            <button type="button" class="btn btn-outline-brand btn-sm px-3" data-bs-toggle="modal" data-bs-target="#callWaiterModal">{{ t('nav.call_waiter') }}</button>
+            <button type="button" class="btn btn-soft-brand btn-sm px-3" data-bs-toggle="modal" data-bs-target="#customerRequestModal">{{ t('nav.feedback_request') }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5 bg-white border-top border-bottom" style="border-color: var(--df-beige) !important;">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <span class="text-uppercase small fw-bold" style="color: var(--df-olive); letter-spacing: 0.06em;">{{ t('home.featured_eyebrow') }}</span>
+        <h2 class="h1 font-display mb-0">{{ t('home.featured_title') }}</h2>
+      </div>
+      <a href="{{ url_for('customer.menu') }}" class="btn btn-outline-brand btn-sm px-3">
+        {{ t('home.full_menu_count', count=menu_items|length) }}
+      </a>
+    </div>
+
+    <div class="row g-4">
+      {% for item in featured_items %}
+      {% set dish_name = item.localized_name(current_lang) %}
+      <div class="col-sm-6 col-lg-3">
+        <div class="food-card">
+          <a href="{{ url_for('customer.food_details', item_id=item.id) }}" class="food-card-media d-block">
+            <img src="{{ url_for('static', filename=item.image_path) }}" alt="{{ dish_name }}">
+            <div class="food-card-badges">
+              <span class="{% if item.is_veg %}veg-dot{% else %}nonveg-dot{% endif %}"></span>
+              {% if item.is_bestseller %}
+              <span class="badge bg-white text-dark border rounded-1 px-2 py-1" style="font-size: 0.7rem; border-color: var(--df-beige) !important;">
+                {{ t('common.bestseller') }}
+              </span>
+              {% endif %}
+            </div>
+          </a>
+          <div class="p-3 d-flex flex-column flex-grow-1">
+            <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+              <span>{{ item.category.localized_name(current_lang) }}</span>
+              <span><i class="bi bi-clock me-1"></i>{{ item.prep_time }}</span>
+            </div>
+            <h6 class="fw-bold mb-1">
+              <a href="{{ url_for('customer.food_details', item_id=item.id) }}" class="text-decoration-none text-dark">{{ dish_name }}</a>
+            </h6>
+            <p class="text-muted small mb-3 flex-grow-1">{{ item.localized_short_desc(current_lang) }}</p>
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: var(--df-beige) !important;">
+              <span class="fw-bold fs-6 font-mono-num">{{ format_currency(item.price, restaurant.currency) }}</span>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('customer.food_details', item_id=item.id) }}" class="btn btn-soft-brand btn-sm">{{ t('home.details_btn') }}</a>
+                {% if item.is_available %}
+                <button type="button"
+                        class="btn btn-brand btn-sm"
+                        data-add-to-cart
+                        data-id="{{ item.id }}"
+                        data-name="{{ dish_name }}">
+                  <i class="bi bi-plus-lg"></i> {{ t('home.add_btn') }}
+                </button>
+                {% else %}
+                <button type="button" class="btn btn-secondary btn-sm" disabled>{{ t('common.sold_out') }}</button>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

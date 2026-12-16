@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}{{ t('kitchen.title') }} — {{ restaurant.restaurant_name }}{% endblock %}
+{% block body_class %}kds-body{% endblock %}
+
+{% block layout %}
+<header class="kds-header px-3 px-lg-4 py-3 sticky-top">
+  <div class="container-fluid">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <a href="{{ url_for('customer.home') }}" class="brand-mark text-decoration-none"><i class="bi bi-fire"></i></a>
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h5 class="fw-bold mb-0 text-white font-display">{{ t('kitchen.title') }}</h5>
+            <span class="badge rounded-1 px-2 py-1 text-white" style="background: var(--df-primary); font-size: 0.72rem;">
+              <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>{{ t('kitchen.live_queue') }}
+            </span>
+            <span id="kdsConnStatus" class="badge bg-warning text-dark rounded-1 px-2 py-1" style="font-size: 0.72rem;" data-state="reconnecting">
+              <i class="bi bi-arrow-repeat me-1"></i>Reconnecting...
+            </span>
+          </div>
+          <small style="color: var(--df-beige);">{{ restaurant.restaurant_name }} &middot; {{ t('kitchen.signed_in_as', name=session.get('staff_name', 'Staff')) }}</small>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" id="kdsSoundToggle" class="btn btn-sm btn-outline-light rounded-1" title="Toggle alert sound">
+          <i class="bi {% if not sound_enabled %}bi-volume-mute{% else %}bi-volume-up{% endif %}"></i>
+        </button>
+        {% set lang_btn_class = 'btn-outline-light btn-sm' %}
+        {% include "partials/lang_selector.html" %}
+        <div class="badge bg-transparent border border-secondary px-3 py-2 font-mono-num text-white" id="kdsClock">--:--:--</div>
+        <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-light rounded-1">
+          {{ t('common.sign_out') }}
+        </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-brand active rounded-1 px-3" data-kds-filter="all">
+        {{ t('kitchen.all_tickets', count=orders|length) }}
+      </button>
+      <button type="button" class="btn btn-outline-dark bg-white rounded-1 px-3" data-kds-filter="Pending">
+        {{ t('status.Pending') }} <span class="badge bg-warning text-dark ms-1" id="kdsCountPending">0</span>
+      </button>
+      <button type="button" class="btn btn-outline-dark bg-white rounded-1 px-3" data-kds-filter="Preparing">
+        {{ t('status.Preparing') }} <span class="badge bg-info text-dark ms-1" id="kdsCountPreparing">0</span>
+      </button>
+      <button type="button" class="btn btn-outline-dark bg-white rounded-1 px-3" data-kds-filter="Ready">
+        {{ t('status.Ready') }} <span class="badge bg-success ms-1" id="kdsCountReady">0</span>
+      </button>
+      <button type="button" class="btn btn-outline-dark bg-white rounded-1 px-3" data-kds-filter="Completed">
+        {{ t('status.Completed') }} <span class="badge bg-secondary ms-1" id="kdsCountCompleted">0</span>
+      </button>
+      <button type="button" class="btn btn-outline-dark bg-white rounded-1 px-3" data-kds-filter="Cancelled">
+        {{ t('status.Cancelled') }} <span class="badge bg-danger ms-1" id="kdsCountCancelled">0</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="kdsWaiterCallsWrap" class="rounded-1 p-3 mb-3 border {% if not waiter_calls %}d-none{% endif %}" style="background: var(--df-white); border-color: #d97706 !important; border-left: 4px solid #d97706 !important;">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2 text-warning-emphasis fw-bold small">
+        <i class="bi bi-bell-fill"></i>
+        <span>{{ t('kitchen.open_waiter_alerts') }} (<span id="kdsWaiterCount">{{ waiter_calls|length }}</span>):</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2" id="kdsWaiterCallsList">
+        {% for call in waiter_calls %}
+        <span data-waiter-badge class="badge border text-dark px-3 py-2 fw-normal d-inline-flex align-items-center gap-2" style="background: var(--df-cream); border-color: var(--df-border) !important;">
+          <span>
+            <strong class="text-dark">{{ call.table.table_number }}</strong>: {{ translate_waiter_reason(call.reason) }}
+            {% if call.note %}<span class="text-muted">({{ call.note }})</span>{% endif %}
+            <span class="text-muted ms-1">({{ local_time(call.created_at, tz_name) }})</span>
+          </span>
+          <button type="button" class="btn btn-xs btn-brand py-0 px-2 rounded-1 fw-semibold" style="font-size: 0.72rem;" data-resolve-waiter="{{ call.id }}">
+            {{ t('kitchen.done_btn') }}
+          </button>
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div id="kdsBillRequestsWrap" class="rounded-1 p-3 mb-4 border {% if not bill_requests %}d-none{% endif %}" style="background: var(--df-white); border-color: var(--df-olive) !important; border-left: 4px solid var(--df-olive) !important;">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2 fw-bold small" style="color: var(--df-olive);">
+        <i class="bi bi-receipt"></i>
+        <span>{{ t('bill.open_requests') }} (<span id="kdsBillCount">{{ bill_requests|length }}</span>):</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2" id="kdsBillRequestsList">
+        {% for req in bill_requests %}
+        <span data-bill-badge class="badge border text-dark px-3 py-2 fw-normal d-inline-flex align-items-center gap-2" style="background: var(--df-cream); border-color: var(--df-border) !important;">
+          <span>
+            <strong class="text-dark">{{ req.table.table_number }}</strong>
+            {% if req.order %}({{ req.order.order_code }}){% endif %}
+            &middot; {{ req.payment_preference }}
+            {% if req.note %}&middot; {{ req.note }}{% endif %}
+            <span class="text-muted ms-1">({{ local_time(req.created_at, tz_name) }})</span>
+          </span>
+          <button type="button" class="btn btn-xs btn-brand py-0 px-2 rounded-1 fw-semibold" style="font-size: 0.72rem;" data-resolve-bill="{{ req.id }}">
+            {{ t('bill.mark_delivered') }}
+          </button>
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div id="kdsTicketsGrid" class="df-page-enter">
+    <div class="row g-3" id="kdsBoardColumns">
+      <div class="col-lg-4" data-kds-col-wrap="Pending">
+        <div class="kds-column-card h-100">
+          <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+            <h6 class="fw-bold mb-0"><span class="badge bg-warning text-dark me-1">&bull;</span>{{ t('status.Pending') }}</h6>
+            <span class="badge bg-light text-dark border font-mono-num" id="kdsColCountPending">0</span>
+          </div>
+          <div class="d-flex flex-column gap-3" id="kdsColPending"></div>
+        </div>
+      </div>
+      <div class="col-lg-4" data-kds-col-wrap="Preparing">
+        <div class="kds-column-card h-100">
+          <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+            <h6 class="fw-bold mb-0"><span class="badge bg-info text-dark me-1">&bull;</span>{{ t('status.Preparing') }}</h6>
+            <span class="badge bg-light text-dark border font-mono-num" id="kdsColCountPreparing">0</span>
+          </div>
+          <div class="d-flex flex-column gap-3" id="kdsColPreparing"></div>
+        </div>
+      </div>
+      <div class="col-lg-4" data-kds-col-wrap="Ready">
+        <div class="kds-column-card h-100">
+          <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+            <h6 class="fw-bold mb-0"><span class="badge bg-success me-1">&bull;</span>{{ t('status.Ready') }}</h6>
+            <span class="badge bg-light text-dark border font-mono-num" id="kdsColCountReady">0</span>
+          </div>
+          <div class="d-flex flex-column gap-3" id="kdsColReady"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4 d-none" id="kdsArchiveWrap">
+      <h6 class="fw-bold text-muted small text-uppercase mb-2">Completed &amp; Cancelled Archive</h6>
+      <div class="row g-3" id="kdsColArchive"></div>
+    </div>
+
+    <div class="d-none" id="kdsInitialPool">
+    {% for order in orders %}
+    {% set is_priority = (order.notes|length > 0) or (order.items|length >= 4) %}
+    <div class="kds-ticket-col"
+         data-ticket-card
+         data-order-code="{{ order.order_code }}"
+         data-status="{{ order.status }}"
+         data-created-utc="{{ order.created_at.isoformat() }}Z">
+      <div class="kds-ticket status-{{ order.status }} h-100 d-flex flex-column">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-start gap-2" style="border-color: var(--df-border) !important; background: var(--df-cream);">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="kds-table-badge">{{ order.table.table_number }}</span>
+              <span class="fw-bold font-mono-num text-dark">{{ order.order_code }}</span>
+              {% if is_priority %}
+              <span class="badge rounded-1 text-dark" style="background: rgba(201, 155, 98, 0.25); border: 1px solid var(--df-gold); font-size: 0.65rem;">Priority</span>
+              {% endif %}
+            </div>
+            <div class="small text-muted mt-2">
+              <i class="bi bi-clock me-1"></i>{{ order.created_at.strftime('%I:%M %p') }} &middot; {{ order.customer_name }}
+            </div>
+          </div>
+          <div class="text-end d-flex flex-column align-items-end gap-1">
+            <span data-status-badge class="badge rounded-1 px-2 py-1
+              {% if order.status == 'Pending' %}bg-warning text-dark
+              {% elif order.status == 'Preparing' %}bg-info text-dark
+              {% elif order.status == 'Ready' %}bg-success text-white
+              {% elif order.status == 'Cancelled' %}bg-danger text-white
+              {% else %}bg-secondary text-white{% endif %}">
+              {{ t('status.' + order.status) }}
+            </span>
+            <span class="kds-timer-pill" data-kds-timer>00:00</span>
+          </div>
+        </div>
+
+        <div class="p-3 flex-grow-1">
+          <ul class="list-unstyled mb-3">
+            {% for line in order.items %}
+            <li class="py-2 border-bottom" style="border-color: var(--df-border) !important;">
+              <div class="d-flex gap-2 align-items-start">
+                <span class="badge text-white font-mono-num rounded-1 px-2 py-1" style="background: var(--df-dark);">{{ line.quantity }}x</span>
+                <div>
+                  <div class="small fw-bold text-dark">{{ line.food_item.localized_name(current_lang) if line.food_item else line.item_name_snapshot }}</div>
+                  {% if line.addons_text %}<div class="text-muted" style="font-size: 0.75rem;">+ {{ line.addons_text }}</div>{% endif %}
+                  {% if line.special_note %}<div class="text-warning-emphasis fw-semibold" style="font-size: 0.75rem;">{{ t('common.note') }}: {{ line.special_note }}</div>{% endif %}
+                </div>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
+
+          {% if order.notes %}
+          <div class="rounded-1 p-2 small border" style="background: var(--df-cream); border-color: var(--df-gold) !important; color: var(--df-ink);">
+            <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i><strong>{{ t('common.note') }}:</strong> {{ order.notes }}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="p-3 pt-0 d-flex flex-column gap-2" data-kds-actions>
+          {% if order.status == 'Pending' %}
+          <button type="button" class="btn btn-brand w-100 fw-semibold rounded-1" data-kds-next-status="Preparing">
+            <i class="bi bi-arrow-right-circle me-1"></i>{{ t('kitchen.start_preparing') }}
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm w-100 fw-semibold rounded-1" data-kds-next-status="Cancelled">
+            <i class="bi bi-x-circle me-1"></i>{{ t('kitchen.cancel_ticket') }}
+          </button>
+          {% elif order.status == 'Preparing' %}
+          <button type="button" class="btn btn-success w-100 fw-semibold rounded-1" data-kds-next-status="Ready">
+            <i class="bi bi-arrow-right-circle me-1"></i>{{ t('kitchen.mark_ready') }}
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm w-100 fw-semibold rounded-1" data-kds-next-status="Cancelled">
+            <i class="bi bi-x-circle me-1"></i>{{ t('kitchen.cancel_ticket') }}
+          </button>
+          {% elif order.status == 'Ready' %}
+          <button type="button" class="btn btn-outline-dark w-100 fw-semibold rounded-1" data-kds-next-status="Completed">
+            <i class="bi bi-check2-circle me-1"></i>{{ t('kitchen.complete_ticket') }}
+          </button>
+          {% elif order.status == 'Cancelled' %}
+          <div class="text-center text-danger small py-2 fw-semibold">
+            <i class="bi bi-x-octagon me-1"></i>{{ t('kitchen.order_cancelled') }}
+          </div>
+          {% else %}
+          <div class="text-center text-muted small py-2">
+            <i class="bi bi-check2-all me-1"></i>{{ t('kitchen.order_completed') }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script>
+  (function () {
+    const clockEl = document.getElementById("kdsClock");
+    function tick() {
+      if (clockEl) clockEl.textContent = new Date().toLocaleTimeString();
+    }
+    tick();
+    setInterval(tick, 1000);
+  })();
+</script>
+{% endblock %}

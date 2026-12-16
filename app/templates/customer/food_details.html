@@ -1,0 +1,153 @@
+{% extends "customer/base_customer.html" %}
+{% set dish_name = item.localized_name(current_lang) %}
+{% block title %}{{ dish_name }} — {{ restaurant.restaurant_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <nav aria-label="breadcrumb" class="mb-4">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('customer.home') }}" class="text-decoration-none text-muted">{{ t('nav.home') }}</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('customer.menu') }}" class="text-decoration-none text-muted">{{ t('nav.digital_menu') }}</a></li>
+        <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">{{ dish_name }}</li>
+      </ol>
+    </nav>
+
+    <div class="row g-4 g-lg-5">
+      <div class="col-lg-6">
+        <div class="df-card overflow-hidden">
+          <div class="position-relative" style="height: 410px; background: var(--df-dark);">
+            <img src="{{ url_for('static', filename=item.image_path) }}" alt="{{ dish_name }}" class="w-100 h-100 object-fit-cover">
+            <div class="position-absolute top-0 start-0 m-3 d-flex gap-2">
+              <span class="badge bg-white text-dark rounded-1 px-3 py-2 border">
+                <span class="{% if item.is_veg %}veg-dot{% else %}nonveg-dot{% endif %} align-middle me-1"></span>
+                {{ t('common.vegetarian') if item.is_veg else t('common.non_vegetarian') }}
+              </span>
+              {% if item.is_bestseller %}
+              <span class="badge rounded-1 px-3 py-2 text-white" style="background: var(--df-dark);">
+                <i class="bi bi-award me-1"></i>{{ t('common.chefs_choice') }}
+              </span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="d-flex align-items-center gap-2 text-muted small mb-2">
+          <span class="fw-semibold text-uppercase" style="color: var(--df-primary); letter-spacing: 0.06em;">{{ item.category.localized_name(current_lang) }}</span>
+          <span>&bull;</span>
+          <span>{{ t('common.table') }} {{ active_table }}</span>
+        </div>
+
+        <h1 class="h2 fw-bold font-display mb-2">{{ dish_name }}</h1>
+        <p class="text-muted mb-3">{{ item.localized_description(current_lang) }}</p>
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+          <span class="badge bg-white text-dark border rounded-1 px-3 py-2">
+            <i class="bi bi-clock me-1" style="color: var(--df-primary);"></i>{{ t('food.prep_label', time=item.prep_time) }}
+          </span>
+          {% if item.calories %}
+          <span class="badge bg-white text-dark border rounded-1 px-3 py-2">
+            <i class="bi bi-fire me-1" style="color: var(--df-primary);"></i>{{ item.calories }}
+          </span>
+          {% endif %}
+          <span class="badge bg-white text-dark border rounded-1 px-3 py-2">
+            <i class="bi bi-thermometer-half me-1" style="color: var(--df-primary);"></i>{{ t('food.spice_label', level=t('spice.' + item.spice_level)) }}
+          </span>
+          {% if item.allergens %}
+          <span class="badge rounded-1 px-3 py-2 border" style="background: var(--df-surface-muted); color: var(--df-ink); border-color: var(--df-border) !important;">
+            <i class="bi bi-exclamation-circle me-1"></i>{{ t('food.allergens_label', items=item.allergens|join(', ')) }}
+          </span>
+          {% endif %}
+        </div>
+
+        <form id="foodDetailForm"
+              class="df-card p-4"
+              data-item-id="{{ item.id }}"
+              data-item-name="{{ dish_name }}"
+              data-base-price="{{ item.price }}">
+          {% set localized_addons = item.localized_addons(current_lang) %}
+          {% if localized_addons %}
+          <div class="mb-4">
+            <h6 class="fw-bold mb-2">{{ t('food.optional_addons') }}</h6>
+            <div class="d-flex flex-column gap-2">
+              {% for addon in localized_addons %}
+              <label class="d-flex justify-content-between align-items-center p-2 px-3 rounded-1 border cursor-pointer" style="background: var(--df-cream);">
+                <span class="d-flex align-items-center gap-2">
+                  <input type="checkbox"
+                         class="form-check-input addon-checkbox mt-0"
+                         data-addon-id="{{ addon.id }}"
+                         data-addon-name="{{ addon.localized_name }}"
+                         data-addon-price="{{ addon.price }}">
+                  <span class="small fw-semibold">{{ addon.localized_name }}</span>
+                </span>
+                <span class="small fw-bold font-mono-num text-muted">+{{ format_currency(addon.price, restaurant.currency) }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="mb-4">
+            <label for="detailSpecialNote" class="form-label fw-bold small">{{ t('food.kitchen_note_label') }}</label>
+            <textarea id="detailSpecialNote" class="form-control rounded-1" rows="2" placeholder="{{ t('food.kitchen_note_placeholder') }}"></textarea>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3 border-top">
+            <div class="d-flex align-items-center gap-3">
+              <div class="btn-group" role="group">
+                <button type="button" id="detailQtyMinus" class="btn btn-outline-secondary rounded-start-1 px-3">
+                  <i class="bi bi-dash"></i>
+                </button>
+                <input type="number" id="detailQtyInput" class="form-control text-center fw-bold rounded-0 border-secondary" value="1" min="1" max="20" style="width: 58px;" readonly>
+                <button type="button" id="detailQtyPlus" class="btn btn-outline-secondary rounded-end-1 px-3">
+                  <i class="bi bi-plus"></i>
+                </button>
+              </div>
+              <div>
+                <div class="small text-muted">{{ t('food.item_total') }}</div>
+                <div id="detailComputedPrice" class="fs-4 fw-bold font-mono-num">{{ format_currency(item.price, restaurant.currency) }}</div>
+              </div>
+            </div>
+
+            {% if item.is_available %}
+            <button type="submit" class="btn btn-brand btn-lg px-4">
+              <i class="bi bi-bag-plus me-2"></i>{{ t('food.add_to_cart') }}
+            </button>
+            {% else %}
+            <button type="button" class="btn btn-secondary btn-lg px-4" disabled>{{ t('food.currently_sold_out') }}</button>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if related_items %}
+    <div class="mt-5 pt-4 border-top">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold font-display mb-0">{{ t('food.pair_with') }}</h4>
+        <a href="{{ url_for('customer.menu') }}" class="text-decoration-none fw-semibold small" style="color: var(--df-primary);">{{ t('food.back_to_menu') }} &rarr;</a>
+      </div>
+      <div class="row g-4">
+        {% for rel in related_items %}
+        {% set rel_name = rel.localized_name(current_lang) %}
+        <div class="col-md-4">
+          <div class="df-card p-3 d-flex gap-3 align-items-center h-100">
+            <img src="{{ url_for('static', filename=rel.image_path) }}" alt="{{ rel_name }}" class="rounded-1 object-fit-cover flex-shrink-0" width="80" height="80">
+            <div class="flex-grow-1 min-w-0">
+              <h6 class="fw-bold mb-1 text-truncate">
+                <a href="{{ url_for('customer.food_details', item_id=rel.id) }}" class="text-decoration-none text-dark">{{ rel_name }}</a>
+              </h6>
+              <div class="small text-muted mb-2 font-mono-num">{{ format_currency(rel.price, restaurant.currency) }} &middot; {{ rel.prep_time }}</div>
+              <a href="{{ url_for('customer.food_details', item_id=rel.id) }}" class="btn btn-soft-brand btn-sm px-3">{{ t('food.view_dish') }}</a>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}{{ t('cart.page_title') }} — {{ restaurant.restaurant_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <span class="badge rounded-1 px-3 py-2 mb-2 text-white" style="background: var(--df-dark);">
+          <i class="bi bi-geo-alt-fill me-1" style="color: var(--df-beige);"></i>{{ t('common.table') }} <span data-active-table>{{ active_table }}</span>
+        </span>
+        <h1 class="h2 fw-bold font-display mb-0">{{ t('cart.page_title') }}</h1>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('customer.menu') }}" class="btn btn-outline-dark rounded-1">
+          <i class="bi bi-plus-circle me-1"></i>{{ t('cart.add_more') }}
+        </a>
+        <button type="button" id="clearCartBtn" class="btn btn-light border text-danger rounded-1">
+          <i class="bi bi-trash3 me-1"></i>{{ t('cart.clear_tray') }}
+        </button>
+      </div>
+    </div>
+
+    <div id="cartEmptyState" class="df-card p-5 text-center {% if cart_summary and cart_summary.total_qty > 0 %}d-none{% endif %}">
+      <div class="fs-1 text-muted mb-2"><i class="bi bi-bag"></i></div>
+      <h4 class="fw-bold">{{ t('cart.empty_title') }}</h4>
+      <p class="text-muted mb-4">{{ t('cart.empty_desc', table=active_table) }}</p>
+      <a href="{{ url_for('customer.menu') }}" class="btn btn-brand px-4">{{ t('cart.browse_menu') }}</a>
+    </div>
+
+    <div id="cartContentWrap" class="row g-4 {% if not cart_summary or cart_summary.total_qty == 0 %}d-none{% endif %}">
+      <div class="col-lg-7">
+        <div class="df-card p-4">
+          <h5 class="fw-bold mb-3">{{ t('cart.selected_items') }}</h5>
+          <div id="cartItemsContainer"></div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <form id="checkoutOrderForm" class="df-card p-4">
+          <input type="hidden" id="checkoutIdempotencyKey" value="">
+          <h5 class="fw-bold mb-3">{{ t('cart.order_summary') }}</h5>
+
+          <div class="mb-3">
+            <label for="checkoutGuestName" class="form-label small fw-semibold">{{ t('cart.guest_name') }}</label>
+            <input type="text" id="checkoutGuestName" class="form-control rounded-1" placeholder="{{ t('cart.guest_name_placeholder') }}" required minlength="2">
+          </div>
+
+          <div class="mb-3">
+            <label for="checkoutGuestPhone" class="form-label small fw-semibold">{{ t('cart.phone_optional') }}</label>
+            <input type="text" id="checkoutGuestPhone" class="form-control rounded-1" placeholder="{{ t('cart.phone_placeholder') }}">
+          </div>
+
+          <div class="mb-3">
+            <label for="checkoutOrderNotes" class="form-label small fw-semibold">{{ t('cart.order_notes') }}</label>
+            <textarea id="checkoutOrderNotes" class="form-control rounded-1" rows="2" placeholder="{{ t('cart.order_notes_placeholder') }}"></textarea>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">{{ t('cart.billing_method') }}</label>
+            <div class="d-flex flex-column gap-2">
+              <label class="d-flex align-items-center gap-2 p-2 px-3 border rounded-1 cursor-pointer" style="background: var(--df-cream);">
+                <input type="radio" name="pay_method" value="counter_cash" class="form-check-input mt-0" checked>
+                <span class="small">
+                  <strong>{{ t('cart.pay_cash_title') }}</strong><br>
+                  <span class="text-muted">{{ t('cart.pay_cash_desc') }}</span>
+                </span>
+              </label>
+              <label class="d-flex align-items-center gap-2 p-2 px-3 border rounded-1 cursor-pointer" style="background: var(--df-cream);">
+                <input type="radio" name="pay_method" value="counter_card" class="form-check-input mt-0">
+                <span class="small">
+                  <strong>{{ t('cart.pay_card_title') }}</strong><br>
+                  <span class="text-muted">{{ t('cart.pay_card_desc') }}</span>
+                </span>
+              </label>
+              {% if restaurant.upi_enabled %}
+              <label class="d-flex align-items-center gap-2 p-2 px-3 border rounded-1 cursor-pointer" style="background: var(--df-cream);">
+                <input type="radio" name="pay_method" value="upi" class="form-check-input mt-0">
+                <span class="small">
+                  <strong><i class="bi bi-qr-code-scan me-1 text-success"></i>{{ t('cart.pay_upi_title') }}</strong><br>
+                  <span class="text-muted">{{ t('cart.pay_upi_desc') }}</span>
+                </span>
+              </label>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="border-top pt-3 mb-3 small">
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">{{ t('cart.subtotal') }}</span>
+              <span id="cartSubtotalVal" class="fw-semibold font-mono-num">{{ format_currency(cart_summary.subtotal if cart_summary else 0, restaurant.currency) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">{{ t('cart.tax_label', pct=(restaurant.tax_rate * 100)|int) }}</span>
+              <span id="cartTaxVal" class="fw-semibold font-mono-num">{{ format_currency(cart_summary.tax_amount if cart_summary else 0, restaurant.currency) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">{{ t('cart.service_label', pct=(restaurant.service_rate * 100)|int) }}</span>
+              <span id="cartServiceVal" class="fw-semibold font-mono-num">{{ format_currency(cart_summary.service_charge if cart_summary else 0, restaurant.currency) }}</span>
+            </div>
+            <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2 mt-2">
+              <span>{{ t('cart.total_label') }}</span>
+              <span id="cartTotalVal" class="font-mono-num" style="color: var(--df-primary);">{{ format_currency(cart_summary.total_amount if cart_summary else 0, restaurant.currency) }}</span>
+            </div>
+          </div>
+
+          <button type="submit" id="placeOrderSubmitBtn" class="btn btn-brand w-100 btn-lg">
+            <i class="bi bi-send-check me-2"></i>{{ t('cart.place_order_btn') }}
+          </button>
+          <p class="text-muted text-center mt-2 mb-0" style="font-size: 0.75rem;">
+            <i class="bi bi-shield-check me-1"></i>{{ t('cart.price_verify_note') }}
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

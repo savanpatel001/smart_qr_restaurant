@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block body_class %}mgr-body{% endblock %}
+
+{% block layout %}
+<aside class="mgr-sidebar d-none d-lg-flex p-3">
+  <a href="{{ url_for('manager.dashboard') }}" class="d-flex align-items-center gap-2 text-white text-decoration-none px-2 py-2 mb-3">
+    <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 38px; height: 38px; background: var(--df-sage-dark); border: 1px solid rgba(201, 155, 98, 0.55); color: #fff;">
+      <i class="bi bi-shield-check"></i>
+    </span>
+    <div>
+      <div class="fw-bold lh-1">{{ restaurant.brand }}</div>
+      <small style="color: #94a3b8; font-size: 0.72rem;">{{ t('manager.brand_sub') }}</small>
+    </div>
+  </a>
+
+  <div class="text-uppercase fw-bold px-2 mb-1" style="font-size: 0.65rem; letter-spacing: 0.08em; color: #64748b;">{{ t('manager.group_command') }}</div>
+  <nav class="nav flex-column mb-3">
+    <a class="nav-link {% if active_page == 'manager_dashboard' %}active{% endif %}" href="{{ url_for('manager.dashboard') }}">
+      <span><i class="bi bi-speedometer2 me-2"></i>{{ t('manager.dashboard') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_notifications' %}active{% endif %}" href="{{ url_for('manager.notifications') }}">
+      <span><i class="bi bi-bell-fill me-2"></i>{{ t('manager.notifications') }}</span>
+      <span class="badge bg-danger rounded-pill font-mono-num {% if not unread_notifications_count %}d-none{% endif %}" id="mgrSidebarUnreadBadge">{{ unread_notifications_count }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_requests' %}active{% endif %}" href="{{ url_for('manager.customer_requests') }}">
+      <span><i class="bi bi-chat-square-text me-2"></i>{{ t('manager.customer_requests') }}</span>
+      {% if open_requests_count %}<span class="badge bg-warning text-dark rounded-pill font-mono-num">{{ open_requests_count }}</span>{% endif %}
+    </a>
+    <a class="nav-link {% if active_page == 'manager_orders' %}active{% endif %}" href="{{ url_for('manager.orders') }}">
+      <span><i class="bi bi-receipt-cutoff me-2"></i>{{ t('manager.orders') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_pos' %}active{% endif %}" href="{{ url_for('manager.pos') }}">
+      <span><i class="bi bi-calculator me-2"></i>POS &amp; Billing</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_payments' %}active{% endif %}" href="{{ url_for('manager.payments') }}">
+      <span><i class="bi bi-credit-card me-2"></i>{{ t('manager.payments') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_customers' %}active{% endif %}" href="{{ url_for('manager.customers') }}">
+      <span><i class="bi bi-people me-2"></i>{{ t('manager.customers') }}</span>
+    </a>
+  </nav>
+
+  <div class="text-uppercase fw-bold px-2 mb-1" style="font-size: 0.65rem; letter-spacing: 0.08em; color: #64748b;">{{ t('manager.group_operations') }}</div>
+  <nav class="nav flex-column mb-3">
+    <a class="nav-link {% if active_page == 'manager_menu' %}active{% endif %}" href="{{ url_for('manager.menu') }}">
+      <span><i class="bi bi-egg-fried me-2"></i>{{ t('manager.menu') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_inventory' %}active{% endif %}" href="{{ url_for('manager.inventory') }}">
+      <span><i class="bi bi-box-seam me-2"></i>{{ t('manager.inventory') }}</span>
+      {% if low_stock_count %}<span class="badge bg-danger rounded-pill font-mono-num">{{ low_stock_count }}</span>{% endif %}
+    </a>
+    <a class="nav-link {% if active_page == 'manager_tables' %}active{% endif %}" href="{{ url_for('manager.tables') }}">
+      <span><i class="bi bi-qr-code me-2"></i>{{ t('manager.tables') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_reports' %}active{% endif %}" href="{{ url_for('manager.reports') }}">
+      <span><i class="bi bi-bar-chart-line me-2"></i>{{ t('manager.reports') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_history' %}active{% endif %}" href="{{ url_for('manager.history') }}">
+      <span><i class="bi bi-clock-history me-2"></i>History &amp; Reports</span>
+    </a>
+  </nav>
+
+  <div class="text-uppercase fw-bold px-2 mb-1" style="font-size: 0.65rem; letter-spacing: 0.08em; color: #64748b;">{{ t('manager.group_governance') }}</div>
+  <nav class="nav flex-column mb-auto">
+    <a class="nav-link {% if active_page == 'manager_staff' %}active{% endif %}" href="{{ url_for('manager.staff') }}">
+      <span><i class="bi bi-person-gear me-2"></i>{{ t('manager.staff') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_access' %}active{% endif %}" href="{{ url_for('manager.access_control') }}">
+      <span><i class="bi bi-shield-lock me-2"></i>{{ t('manager.access_control') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_settings' %}active{% endif %}" href="{{ url_for('manager.settings') }}">
+      <span><i class="bi bi-sliders me-2"></i>{{ t('manager.settings') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_payment_settings' %}active{% endif %}" href="{{ url_for('manager.payment_settings') }}">
+      <span><i class="bi bi-qr-code-scan me-2"></i>Payment Settings</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_health' %}active{% endif %}" href="{{ url_for('manager.system_health') }}">
+      <span><i class="bi bi-activity me-2"></i>{{ t('manager.system_health') }}</span>
+    </a>
+    <a class="nav-link {% if active_page == 'manager_audit' %}active{% endif %}" href="{{ url_for('manager.audit_logs') }}">
+      <span><i class="bi bi-journal-text me-2"></i>{{ t('manager.audit_logs') }}</span>
+    </a>
+  </nav>
+
+  <div class="border-top border-secondary border-opacity-25 pt-3 mt-3 px-2">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+      <div class="min-w-0">
+        <div class="small fw-semibold text-white text-truncate">{{ current_staff.full_name if current_staff else 'Manager' }}</div>
+        <div class="text-secondary text-uppercase" style="font-size: 0.68rem;">{{ current_staff.role if current_staff else 'manager' }}</div>
+      </div>
+      <div class="d-flex gap-1">
+        <a href="{{ url_for('manager.change_password') }}" class="btn btn-sm btn-outline-light rounded-1" title="{{ t('auth.change_password_title') }}">
+          <i class="bi bi-key"></i>
+        </a>
+        <a href="{{ url_for('manager.logout') }}" class="btn btn-sm btn-outline-light rounded-1" title="{{ t('common.sign_out') }}">
+          <i class="bi bi-box-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="offcanvas offcanvas-start text-white" style="background: var(--df-charcoal);" tabindex="-1" id="mgrMobileNav">
+  <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+    <h5 class="offcanvas-title fw-bold">{{ restaurant.brand }} &middot; {{ t('manager.brand_sub') }}</h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body">
+    <nav class="nav flex-column gap-1">
+      <a class="nav-link text-white" href="{{ url_for('manager.dashboard') }}">{{ t('manager.dashboard') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.notifications') }}">{{ t('manager.notifications') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.customer_requests') }}">{{ t('manager.customer_requests') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.orders') }}">{{ t('manager.orders') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.pos') }}">POS &amp; Billing</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.payments') }}">{{ t('manager.payments') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.customers') }}">{{ t('manager.customers') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.menu') }}">{{ t('manager.menu') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.inventory') }}">{{ t('manager.inventory') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.tables') }}">{{ t('manager.tables') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.reports') }}">{{ t('manager.reports') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.history') }}">History &amp; Reports</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.staff') }}">{{ t('manager.staff') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.access_control') }}">{{ t('manager.access_control') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.settings') }}">{{ t('manager.settings') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.payment_settings') }}">Payment Settings</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.system_health') }}">{{ t('manager.system_health') }}</a>
+      <a class="nav-link text-white" href="{{ url_for('manager.audit_logs') }}">{{ t('manager.audit_logs') }}</a>
+      <a class="nav-link text-danger" href="{{ url_for('manager.logout') }}">{{ t('common.sign_out') }}</a>
+    </nav>
+  </div>
+</div>
+
+<div class="mgr-main">
+  <header class="mgr-topbar px-3 px-sm-4 py-2 sticky-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex align-items-center gap-2 min-w-0">
+      <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mgrMobileNav">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="min-w-0">
+        <h6 class="fw-bold mb-0 text-truncate">{% block mgr_heading %}{{ t('manager.dashboard') }}{% endblock %}</h6>
+        <small class="text-muted d-none d-sm-block" style="font-size: 0.72rem;">{{ restaurant.restaurant_name }}</small>
+      </div>
+    </div>
+
+    <div class="position-relative flex-grow-1 mx-lg-3" style="max-width: 360px;">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+        <input type="search" id="mgrGlobalSearch" class="form-control border-start-0" placeholder="{{ t('manager.search_placeholder') }}" autocomplete="off">
+      </div>
+      <div id="mgrGlobalSearchResults" class="mgr-search-dropdown d-none"></div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      <button type="button" id="mgrSoundToggleBtn" class="btn btn-sm btn-outline-secondary" title="{{ t('manager.sound_on') }}">
+        <i class="bi {% if current_staff and not current_staff.sound_alerts_enabled %}bi-volume-mute{% else %}bi-volume-up{% endif %}"></i>
+      </button>
+
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary position-relative" type="button" id="mgrNotifBellBtn" data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="bi bi-bell-fill"></i>
+          <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {% if not unread_notifications_count %}d-none{% endif %}" id="mgrHeaderUnreadBadge" style="font-size: 0.65rem;">
+            {{ unread_notifications_count }}
+          </span>
+        </button>
+        <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width: 330px; max-height: 380px; overflow-y: auto;">
+          <div class="p-2 px-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+            <strong class="small">{{ t('manager.notifications') }}</strong>
+            <a href="{{ url_for('manager.notifications') }}" class="small text-decoration-none">{{ t('common.view') }}</a>
+          </div>
+          <div id="mgrBellDropdownList" class="p-2 small text-muted text-center">Loading...</div>
+        </div>
+      </div>
+
+      {% include "partials/lang_selector.html" %}
+      <a href="{{ url_for('manager.logout') }}" class="btn btn-sm btn-outline-danger d-none d-sm-inline-block">{{ t('common.sign_out') }}</a>
+    </div>
+  </header>
+
+  <div class="p-3 p-sm-4 flex-grow-1 df-page-enter">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat if cat != 'message' else 'info' }} alert-dismissible fade show rounded-1 mb-3 small" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block mgr_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/manager.js') }}"></script>
+{% block mgr_scripts %}{% endblock %}
+{% endblock %}

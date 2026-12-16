@@ -1,0 +1,115 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.reports') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.reports') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap gap-1">
+      {% for p_key, p_lbl in [('today', 'Today'), ('yesterday', 'Yesterday'), ('weekly', 'Last 7 Days'), ('last30', 'Last 30 Days'), ('monthly', 'This Month'), ('all', 'All Time')] %}
+      <a href="{{ url_for('manager.reports', period=p_key) }}" class="btn btn-sm {% if filter_params.period == p_key %}btn-dark{% else %}btn-outline-secondary{% endif %}">
+        {{ p_lbl }}
+      </a>
+      {% endfor %}
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('manager.history', period=filter_params.period, date=filter_params.date, start_date=filter_params.start_date, end_date=filter_params.end_date) }}" class="btn btn-sm btn-outline-dark">
+        <i class="bi bi-clock-history me-1"></i>Full History Hub
+      </a>
+      <a href="{{ url_for('manager.export_reports_csv', period=filter_params.period, date=filter_params.date, start_date=filter_params.start_date, end_date=filter_params.end_date) }}" class="btn btn-sm btn-success">
+        <i class="bi bi-download me-1"></i>{{ t('admin.export_csv') }}
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <form method="GET" action="{{ url_for('manager.reports') }}" class="d-flex gap-2 align-items-end">
+        <input type="hidden" name="period" value="date">
+        <div class="flex-fill">
+          <label class="form-label small text-muted mb-1">Any Previous Date (IST)</label>
+          <input type="date" name="date" value="{{ filter_params.date }}" class="form-control form-control-sm" required>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-dark">View Day</button>
+      </form>
+    </div>
+    <div class="col-md-8">
+      <form method="GET" action="{{ url_for('manager.reports') }}" class="d-flex flex-wrap gap-2 align-items-end">
+        <input type="hidden" name="period" value="custom">
+        <div>
+          <label class="form-label small text-muted mb-1">Start Date (IST)</label>
+          <input type="date" name="start_date" value="{{ filter_params.start_date }}" class="form-control form-control-sm" required>
+        </div>
+        <div>
+          <label class="form-label small text-muted mb-1">End Date (IST)</label>
+          <input type="date" name="end_date" value="{{ filter_params.end_date }}" class="form-control form-control-sm" required>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-dark">Apply Range</button>
+      </form>
+    </div>
+  </div>
+  <div class="mt-2 pt-2 border-top small text-muted">
+    Active Window: <strong class="text-dark">{{ period_info.label }}</strong> &middot; Timezone: <strong>{{ period_info.timezone }}</strong>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.gross_revenue') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.gross_revenue }}</div></div></div>
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.active_completed_orders') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.total_orders }}</div><small class="text-muted">Completed: {{ report.kpis.completed_orders }} &middot; Cancelled: {{ report.kpis.cancelled_orders }}</small></div></div>
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.avg_order_value') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.avg_order_value }}</div></div></div>
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.verified_paid_orders') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.paid_orders }}</div></div></div>
+</div>
+
+<div class="mgr-card overflow-hidden mb-4">
+  <div class="p-3 px-4 border-bottom"><h6 class="fw-bold mb-0">Daily Business Date Breakdown ({{ period_info.timezone }})</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small">
+      <thead class="table-light"><tr><th>Business Date</th><th>Orders</th><th class="text-end">Revenue</th></tr></thead>
+      <tbody>
+        {% for d in report.daily_revenue %}
+        <tr>
+          <td class="font-mono-num fw-semibold">{{ d.date }} ({{ d.day }})</td>
+          <td class="font-mono-num">{{ d.orders }}</td>
+          <td class="text-end font-mono-num fw-bold">{{ format_currency(d.revenue, restaurant.currency) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="text-center text-muted py-3">No orders in selected date range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="mgr-card p-4 h-100">
+      <h6 class="fw-bold mb-3">{{ t('admin.revenue_by_category') }}</h6>
+      {% for cat in report.category_split %}
+      <div class="mb-3">
+        <div class="d-flex justify-content-between small mb-1"><span>{{ cat.name }}</span><span class="font-mono-num fw-bold">{{ cat.amount }} ({{ cat.percent }}%)</span></div>
+        <div class="progress" style="height: 8px;"><div class="progress-bar bg-dark" style="width: {{ cat.percent }}%;"></div></div>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">{{ t('admin.no_cat_sales') }}</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="mgr-card p-4 h-100">
+      <h6 class="fw-bold mb-3">{{ t('admin.top_selling_items') }}</h6>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 small">
+          <thead><tr><th>{{ t('admin.dish_col') }}</th><th>{{ t('admin.units_sold') }}</th><th class="text-end">{{ t('admin.revenue_col') }}</th></tr></thead>
+          <tbody>
+            {% for it in report.top_items %}
+            <tr><td>{{ it.name }}</td><td class="font-mono-num">{{ it.qty_sold }}</td><td class="text-end font-mono-num fw-bold">{{ format_currency(it.revenue, restaurant.currency) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted text-center py-3">{{ t('admin.no_sold_items') }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

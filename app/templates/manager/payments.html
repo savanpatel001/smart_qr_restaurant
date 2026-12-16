@@ -1,0 +1,247 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.payments') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.payments') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"
+  id="mgrPaymentsRoot"
+  data-status-filter="{{ status_filter }}"
+  data-method-filter="{{ method_filter }}"
+  data-q-filter="{{ q }}"
+  data-period-filter="{{ filter_params.period }}"
+  data-date-filter="{{ filter_params.date }}">
+  <div class="small text-muted">All timestamps displayed in <strong>Asia/Kolkata (IST)</strong></div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span id="mgrLiveStatusBadge" class="badge bg-warning text-dark">Live Sync: Connecting...</span>
+    <a href="{{ url_for('manager.pos') }}" class="btn btn-sm btn-dark">
+      <i class="bi bi-calculator me-1"></i>POS Register
+    </a>
+    <a href="{{ url_for('manager.history', tab='payments', period=filter_params.period) }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-clock-history me-1"></i>Payment History
+    </a>
+    <a href="{{ url_for('manager.payment_settings') }}" class="btn btn-sm btn-outline-dark">
+      <i class="bi bi-sliders me-1"></i>Payment Settings
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl">
+    <div class="mgr-card p-3 border-start border-teal border-3">
+      <div class="small text-muted">Successful UPI Today</div>
+      <div class="fs-4 fw-bold text-success font-mono-num" id="payKpiTodayCount">{{ upi_metrics.today_paid_count }}</div>
+      <div class="small text-success font-mono-num" id="payKpiTodayAmount">{{ format_currency(upi_metrics.today_paid_amount, restaurant.currency) }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="mgr-card p-3">
+      <div class="small text-muted">{{ t('manager.upi_total') }}</div>
+      <div class="fs-4 fw-bold font-mono-num" id="payKpiTotalCount">{{ upi_metrics.total_count }}</div>
+      <div class="small text-muted font-mono-num" id="payKpiTotalAmount">{{ format_currency(upi_metrics.total_amount, restaurant.currency) }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="mgr-card p-3 border-start border-success border-3">
+      <div class="small text-muted">{{ t('manager.upi_success') }}</div>
+      <div class="fs-4 fw-bold text-success font-mono-num" id="payKpiPaidCount">{{ upi_metrics.paid_count }}</div>
+      <div class="small text-success font-mono-num" id="payKpiPaidAmount">{{ format_currency(upi_metrics.paid_amount, restaurant.currency) }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-6 col-xl">
+    <div class="mgr-card p-3 border-start border-warning border-3">
+      <div class="small text-muted">{{ t('manager.upi_pending') }}</div>
+      <div class="fs-4 fw-bold text-warning-emphasis font-mono-num" id="payKpiPendingCount">{{ upi_metrics.pending_count }}</div>
+      <div class="small text-muted">Awaiting Verification</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl">
+    <div class="mgr-card p-3 border-start border-danger border-3">
+      <div class="small text-muted">{{ t('manager.upi_failed') }}</div>
+      <div class="fs-4 fw-bold text-danger font-mono-num" id="payKpiFailedCount">{{ upi_metrics.failed_count }}</div>
+      <div class="small text-muted">Failed / Cancelled / Expired</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-2 mb-4 small">
+  <div class="col-6 col-md-3">
+    <div class="mgr-card p-2 px-3 d-flex justify-content-between align-items-center">
+      <span class="text-muted">Window Collected</span>
+      <strong class="font-mono-num text-success">{{ format_currency(upi_metrics.pos_paid_total, restaurant.currency) }}</strong>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="mgr-card p-2 px-3 d-flex justify-content-between align-items-center">
+      <span class="text-muted">UPI Total</span>
+      <strong class="font-mono-num">{{ format_currency(upi_metrics.method_totals.upi, restaurant.currency) }}</strong>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="mgr-card p-2 px-3 d-flex justify-content-between align-items-center">
+      <span class="text-muted">Cash Total</span>
+      <strong class="font-mono-num">{{ format_currency(upi_metrics.method_totals.cash, restaurant.currency) }}</strong>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="mgr-card p-2 px-3 d-flex justify-content-between align-items-center">
+      <span class="text-muted">Card / Other</span>
+      <strong class="font-mono-num">{{ format_currency(upi_metrics.method_totals.card + upi_metrics.method_totals.other, restaurant.currency) }}</strong>
+    </div>
+  </div>
+</div>
+
+<div class="mgr-card p-3 mb-4">
+  <form method="GET" action="{{ url_for('manager.payments') }}" class="row g-2 align-items-end mb-3">
+    <input type="hidden" name="status" value="{{ status_filter }}">
+    <input type="hidden" name="method" value="{{ method_filter }}">
+    <div class="col-md-4">
+      <label class="form-label small text-muted mb-1">Search Order ID or Transaction Ref</label>
+      <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="ORD-..., DF..., pay_...">
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small text-muted mb-1">Period</label>
+      <select name="period" class="form-select form-select-sm">
+        <option value="today" {% if filter_params.period == 'today' %}selected{% endif %}>Today (IST)</option>
+        <option value="yesterday" {% if filter_params.period == 'yesterday' %}selected{% endif %}>Yesterday (IST)</option>
+        <option value="weekly" {% if filter_params.period == 'weekly' %}selected{% endif %}>Last 7 Days</option>
+        <option value="last30" {% if filter_params.period == 'last30' %}selected{% endif %}>Last 30 Days</option>
+        <option value="monthly" {% if filter_params.period == 'monthly' %}selected{% endif %}>This Month</option>
+        <option value="date" {% if filter_params.period == 'date' %}selected{% endif %}>Specific Date</option>
+        <option value="all" {% if filter_params.period == 'all' %}selected{% endif %}>All Dates</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small text-muted mb-1">Specific Date (IST)</label>
+      <input type="date" name="date" value="{{ filter_params.date }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-dark flex-fill">Apply</button>
+      <a href="{{ url_for('manager.payments') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+    <div class="d-flex flex-wrap gap-1">
+      {% for st in ['', 'Pending Verification', 'Pending Counter', 'Partially Paid', 'Paid', 'Failed', 'Cancelled', 'Expired', 'Unpaid'] %}
+      <a href="{{ url_for('manager.payments', status=st, method=method_filter, q=q, period=filter_params.period, date=filter_params.date) }}" class="btn btn-sm {% if status_filter == st %}btn-dark{% else %}btn-outline-secondary{% endif %}">
+        {{ st or 'All Payments' }}
+      </a>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-1">
+      <a href="{{ url_for('manager.payments', status=status_filter, method='', q=q, period=filter_params.period, date=filter_params.date) }}" class="btn btn-sm {% if not method_filter %}btn-dark{% else %}btn-outline-secondary{% endif %}">All Methods</a>
+      <a href="{{ url_for('manager.payments', status=status_filter, method='upi', q=q, period=filter_params.period, date=filter_params.date) }}" class="btn btn-sm {% if method_filter == 'upi' %}btn-success{% else %}btn-outline-success{% endif %}">
+        <i class="bi bi-qr-code-scan me-1"></i>UPI
+      </a>
+      <a href="{{ url_for('manager.payments', status=status_filter, method='cash', q=q, period=filter_params.period, date=filter_params.date) }}" class="btn btn-sm {% if method_filter == 'cash' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Cash</a>
+      <a href="{{ url_for('manager.payments', status=status_filter, method='card', q=q, period=filter_params.period, date=filter_params.date) }}" class="btn btn-sm {% if method_filter == 'card' %}btn-primary{% else %}btn-outline-primary{% endif %}">Card</a>
+      <a href="{{ url_for('manager.payments', status=status_filter, method='split', q=q, period=filter_params.period, date=filter_params.date) }}" class="btn btn-sm {% if method_filter == 'split' %}btn-info text-dark{% else %}btn-outline-secondary{% endif %}">Split</a>
+    </div>
+  </div>
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Order</th>
+          <th>Method / App</th>
+          <th>Status</th>
+          <th>Txn Ref / Gateway</th>
+          <th>Time (IST)</th>
+          <th>Refund</th>
+          <th class="text-end">Amount</th>
+          <th class="text-end">{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody id="mgrPaymentsTableBody">
+        {% for p in payments %}
+        <tr data-order-code="{{ p.order.order_code }}">
+          <td class="fw-bold font-mono-num">{{ p.order.order_code }} ({{ p.order.table.table_number }})</td>
+          <td>
+            <span class="badge bg-light text-dark border text-uppercase">{{ p.payment_method }}</span>
+            {% if p.upi_app %}
+            <span class="badge bg-info-subtle text-dark text-uppercase">{{ p.upi_app }}</span>
+            {% endif %}
+            {% if p.gateway_provider %}
+            <div class="text-muted" style="font-size: 0.7rem;">{{ p.gateway_provider }}</div>
+            {% endif %}
+          </td>
+          <td class="pay-status-cell">
+            <span class="badge {% if p.status == 'Paid' %}bg-success-subtle text-success{% elif p.status in ['Failed', 'Cancelled', 'Expired'] %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-dark{% endif %}">
+              {{ p.status }}
+            </span>
+            {% if p.failure_reason %}
+            <div class="text-danger" style="font-size: 0.7rem; max-width: 180px;">{{ p.failure_reason }}</div>
+            {% endif %}
+          </td>
+          <td class="font-mono-num text-muted pay-ref-cell">
+            <div>{{ p.upi_txn_ref or p.transaction_ref or '-' }}</div>
+            {% if p.gateway_payment_id %}
+            <div style="font-size: 0.7rem;">{{ p.gateway_payment_id }}</div>
+            {% endif %}
+          </td>
+          <td class="text-muted pay-time-cell" style="font-size: 0.78rem;">
+            {{ format_date(p.verified_at or p.paid_at or p.created_at) }}
+          </td>
+          <td>
+            {% if p.refund_status != 'None' %}
+            <span class="badge bg-info-subtle text-dark">{{ p.refund_status }} ({{ format_currency(p.refund_amount, restaurant.currency) }})</span>
+            <div class="text-muted" style="font-size: 0.7rem;">{{ p.refund_reason }}</div>
+            {% else %}-{% endif %}
+          </td>
+          <td class="text-end fw-bold font-mono-num">
+            {{ format_currency(p.amount, restaurant.currency) }}
+            {% if p.status == 'Partially Paid' %}
+            <div class="text-success" style="font-size: 0.7rem;">Paid: {{ format_currency(p.effective_paid_amount, restaurant.currency) }}</div>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('manager.pos', order_code=p.order.order_code) }}" class="btn btn-sm btn-outline-primary">POS</a>
+            <a href="{{ url_for('manager.manager_receipt_pdf', order_code=p.order.order_code) }}" class="btn btn-sm btn-outline-danger" title="Download PDF Receipt"><i class="bi bi-file-earmark-pdf"></i></a>
+            <button type="button" class="btn btn-sm btn-outline-dark pay-details-btn" data-order-code="{{ p.order.order_code }}">
+              Details
+            </button>
+            {% if p.status != 'Paid' and p.order.status != 'Cancelled' %}
+            <form method="POST" action="{{ url_for('manager.settle_payment', order_code=p.order.order_code) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="payment_method" value="{{ p.payment_method }}">
+              <button type="submit" class="btn btn-sm btn-success">Mark Paid</button>
+            </form>
+            <form method="POST" action="{{ url_for('manager.mark_payment_failed', order_code=p.order.order_code) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Failed</button>
+            </form>
+            {% endif %}
+            {% if p.status == 'Paid' and p.refund_status != 'Refunded' %}
+            <form method="POST" action="{{ url_for('manager.refund_payment', order_code=p.order.order_code) }}" class="d-inline-flex gap-1 align-items-center mt-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="number" step="0.01" name="refund_amount" value="{{ '%.2f'|format(p.amount - (p.refund_amount or 0)) }}" class="form-control form-control-sm" style="width: 82px;" required>
+              <input type="text" name="refund_reason" placeholder="Reason" class="form-control form-control-sm" style="width: 120px;" required>
+              <button type="submit" class="btn btn-sm btn-outline-dark">Refund</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No payments recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Payment Details & History Modal -->
+<div class="modal fade" id="paymentDetailsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Payment Details &middot; <span id="pdOrderCode" class="font-monospace"></span></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body small" id="pdModalBody">Loading...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

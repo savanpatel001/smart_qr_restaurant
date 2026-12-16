@@ -1,0 +1,282 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}POS &amp; Payment Terminal — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}POS Register &amp; Split Billing{% endblock %}
+
+{% block mgr_content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="mgr-card p-3 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="bi bi-receipt me-2 text-teal"></i>Active &amp; Recent Bills</h6>
+        <a href="{{ url_for('manager.payments', period='today') }}" class="btn btn-sm btn-outline-dark">Today's Ledger</a>
+      </div>
+      <div class="list-group list-group-flush" style="max-height: 310px; overflow-y: auto;">
+        {% for o in open_orders %}
+        {% set st = o.payment.status if o.payment else 'Unpaid' %}
+        {% set rem = o.payment.remaining_balance if o.payment else o.total_amount %}
+        <a href="{{ url_for('manager.pos', order_code=o.order_code) }}"
+           class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 {% if selected_order and selected_order.id == o.id %}active bg-dark border-dark{% endif %}">
+          <div>
+            <div class="fw-bold font-mono-num small">{{ o.order_code }} &middot; {{ o.table.table_number if o.table else 'POS' }}</div>
+            <div style="font-size: 0.74rem;" class="{% if selected_order and selected_order.id == o.id %}text-light{% else %}text-muted{% endif %}">{{ o.customer_name }} &middot; {{ o.status }}</div>
+          </div>
+          <div class="text-end">
+            <div class="fw-bold font-mono-num small">{{ format_currency(o.total_amount, restaurant.currency) }}</div>
+            <span class="badge {% if st == 'Paid' %}bg-success{% elif st == 'Partially Paid' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}" style="font-size: 0.65rem;">
+              {{ st }}{% if st == 'Partially Paid' %} (Bal {{ format_currency(rem, restaurant.currency) }}){% endif %}
+            </span>
+          </div>
+        </a>
+        {% else %}
+        <div class="text-muted small py-3 text-center">No active orders found. Create a quick POS bill below.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="mgr-card p-3">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle-fill me-2 text-success"></i>New Counter / Walk-In POS Order</h6>
+      <form method="POST" action="{{ url_for('manager.pos_quick_order') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            <label class="form-label small fw-semibold mb-1">Table</label>
+            <select name="table_id" class="form-select form-select-sm" required>
+              {% for t in tables %}
+              <option value="{{ t.id }}">{{ t.table_number }} ({{ t.zone }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-semibold mb-1">Guest Name</label>
+            <input type="text" name="customer_name" value="Walk-In Guest" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <div class="border rounded-1 p-2 mb-2" style="max-height: 220px; overflow-y: auto;">
+          {% for item in menu_items %}
+          <div class="d-flex justify-content-between align-items-center py-1 border-bottom small">
+            <div class="me-2">
+              <div class="fw-semibold">{{ item.name }}</div>
+              <div class="text-muted font-mono-num" style="font-size: 0.72rem;">{{ format_currency(item.price, restaurant.currency) }}</div>
+            </div>
+            <input type="hidden" name="item_id" value="{{ item.id }}">
+            <input type="number" name="qty" value="0" min="0" max="50" class="form-control form-control-sm font-mono-num" style="width: 68px;">
+          </div>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-dark btn-sm w-100">Create POS Bill</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if selected_order %}
+    {% set pay = selected_order.payment %}
+    {% set p_status = pay.status if pay else 'Unpaid' %}
+    {% set paid_amt = pay.effective_paid_amount if pay else 0 %}
+    {% set rem_amt = pay.remaining_balance if pay else selected_order.total_amount %}
+    <div class="mgr-card p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 border-bottom pb-3 mb-3">
+        <div>
+          <span class="badge bg-dark font-mono-num mb-1">{{ selected_order.order_code }}</span>
+          <h5 class="fw-bold mb-0">{{ selected_order.customer_name }} &middot; Table {{ selected_order.table.table_number if selected_order.table else 'POS' }}</h5>
+          <small class="text-muted">Order Time: {{ format_date(selected_order.created_at) }} &middot; Kitchen Status: {{ selected_order.status }}</small>
+        </div>
+        <div class="d-flex flex-wrap gap-1">
+          <a href="{{ url_for('manager.manager_receipt_pdf', order_code=selected_order.order_code) }}" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-file-earmark-pdf me-1"></i>PDF Receipt
+          </a>
+          <a href="{{ url_for('customer.order_invoice', order_code=selected_order.order_code, token=selected_order.tracking_token) }}" target="_blank" class="btn btn-sm btn-outline-dark">
+            <i class="bi bi-printer me-1"></i>Print / Share Receipt
+          </a>
+        </div>
+      </div>
+
+      <div class="table-responsive mb-3">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light"><tr><th>Item</th><th class="text-center">Qty</th><th class="text-end">Rate</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for line in selected_order.items %}
+            <tr>
+              <td>{{ line.item_name_snapshot }}</td>
+              <td class="text-center font-mono-num">{{ line.quantity }}</td>
+              <td class="text-end font-mono-num">{{ format_currency(line.unit_price_snapshot, restaurant.currency) }}</td>
+              <td class="text-end font-mono-num fw-semibold">{{ format_currency(line.line_total, restaurant.currency) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="row g-2 p-3 rounded-1 bg-light border mb-3 small">
+        <div class="col-6 col-md-3"><div class="text-muted">Subtotal + Tax + Svc</div><div class="fw-semibold font-mono-num">{{ format_currency(selected_order.subtotal, restaurant.currency) }} + {{ format_currency(selected_order.tax_amount + selected_order.service_charge, restaurant.currency) }}</div></div>
+        <div class="col-6 col-md-3"><div class="text-muted">Total Bill</div><div class="fs-6 fw-bold font-mono-num">{{ format_currency(selected_order.total_amount, restaurant.currency) }}</div></div>
+        <div class="col-6 col-md-3"><div class="text-muted">Collected So Far</div><div class="fs-6 fw-bold text-success font-mono-num">{{ format_currency(paid_amt, restaurant.currency) }}</div></div>
+        <div class="col-6 col-md-3"><div class="text-muted">Remaining Balance</div><div class="fs-5 fw-bold {% if rem_amt > 0 %}text-danger{% else %}text-success{% endif %} font-mono-num">{{ format_currency(rem_amt, restaurant.currency) }}</div></div>
+      </div>
+
+      {% if pay and pay.splits %}
+      <div class="mb-3">
+        <h6 class="small fw-bold text-uppercase text-muted mb-2">Payment Tender &amp; Split Ledger</h6>
+        <div class="list-group list-group-flush border rounded-1">
+          {% for sp in pay.splits %}
+          <div class="list-group-item d-flex justify-content-between align-items-center small py-2">
+            <div>
+              <strong>{{ sp.method_label or sp.method|upper }}</strong>
+              {% if sp.upi_app %}<span class="badge bg-light text-dark border ms-1">{{ sp.upi_app|upper }}</span>{% endif %}
+              <span class="badge {% if sp.status == 'Paid' %}bg-success-subtle text-success{% else %}bg-warning-subtle text-dark{% endif %} ms-1">{{ sp.status }}</span>
+              <div class="text-muted font-mono-num" style="font-size: 0.72rem;">Ref: {{ sp.transaction_ref or '-' }}{% if sp.paid_at %} &middot; {{ format_date(sp.paid_at) }}{% endif %}</div>
+            </div>
+            <div class="fw-bold font-mono-num">{{ format_currency(sp.amount, restaurant.currency) }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if rem_amt > 0 %}
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="border rounded-1 p-3 h-100">
+            <h6 class="fw-bold small mb-2"><i class="bi bi-cash-coin me-1 text-success"></i>Collect Counter / Partial Tender</h6>
+            <form method="POST" action="{{ url_for('manager.pos_collect_payment', order_code=selected_order.order_code) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="mb-2">
+                <label class="form-label small mb-1">Method</label>
+                <select name="method" class="form-select form-select-sm" id="posMethodSelect">
+                  {% if gw.cash_enabled %}<option value="cash">Cash</option>{% endif %}
+                  {% if gw.card_enabled %}<option value="card">Card Terminal</option>{% endif %}
+                  {% for om in gw.other_methods %}{% if om.enabled %}<option value="{{ om.code }}">{{ om.label }}</option>{% endif %}{% endfor %}
+                </select>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <label class="form-label small mb-1">Amount ({{ restaurant.currency }})</label>
+                  <input type="number" step="0.01" min="0.01" max="{{ rem_amt }}" name="amount" value="{{ rem_amt }}" id="posCollectAmt" class="form-control form-control-sm font-mono-num" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label small mb-1">Cash Tendered</label>
+                  <input type="number" step="0.01" min="0" name="tendered_amount" id="posTenderedAmt" placeholder="Optional" class="form-control form-control-sm font-mono-num">
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label small mb-1">Terminal / Ref #</label>
+                <input type="text" name="transaction_ref" class="form-control form-control-sm font-mono-num" placeholder="Optional slip/auth ref">
+              </div>
+              <button type="submit" class="btn btn-dark btn-sm w-100">Collect Payment</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="border rounded-1 p-3 h-100">
+            <h6 class="fw-bold small mb-2"><i class="bi bi-qr-code-scan me-1 text-primary"></i>Dynamic Restaurant UPI QR</h6>
+            {% if gw.upi_enabled and gw.upi_vpa %}
+            <div class="mb-2 small text-muted">Active VPA: <span class="font-monospace fw-bold text-dark">{{ gw.upi_vpa }}</span></div>
+            <div class="input-group input-group-sm mb-2">
+              <input type="number" step="0.01" min="0.01" max="{{ rem_amt }}" id="posUpiAmountInput" value="{{ request.args.get('upi_amount') or rem_amt }}" class="form-control font-mono-num">
+              <button type="button" id="posGenUpiQrBtn" data-order-code="{{ selected_order.order_code }}" class="btn btn-success">Generate QR</button>
+            </div>
+            <div id="posUpiQrBox" class="text-center d-none border rounded-1 p-2 bg-light">
+              <img id="posUpiQrImg" src="" alt="Dynamic Restaurant UPI QR" class="img-fluid mb-1" style="max-width: 150px;">
+              <div class="small font-monospace" id="posUpiTxnRef"></div>
+              <div class="small text-muted" id="posUpiQrStatus">Awaiting gateway/webhook verification...</div>
+            </div>
+            {% else %}
+            <p class="small text-muted mb-0">Configure and enable UPI ID in <a href="{{ url_for('manager.payment_settings') }}">Payment Settings</a> to generate dynamic UPI QRs.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% if gw.split_enabled %}
+      <div class="border rounded-1 p-3 mt-3 bg-light">
+        <h6 class="fw-bold small mb-2"><i class="bi bi-intersect me-1 text-info-emphasis"></i>Quick Split Payment Builder (e.g. {{ restaurant.currency }}200 Cash + Remaining UPI/Card)</h6>
+        <form method="POST" action="{{ url_for('manager.pos_split_collect', order_code=selected_order.order_code) }}" class="row g-2 align-items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Tender 1</label>
+            <select name="split_method_1" class="form-select form-select-sm">
+              {% if gw.cash_enabled %}<option value="cash" selected>Cash</option>{% endif %}
+              {% if gw.card_enabled %}<option value="card">Card</option>{% endif %}
+              {% for om in gw.other_methods %}{% if om.enabled %}<option value="{{ om.code }}">{{ om.label }}</option>{% endif %}{% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Amount 1</label>
+            <input type="number" step="0.01" min="0.01" name="split_amount_1" value="{{ (rem_amt / 2)|round(2) }}" class="form-control form-control-sm font-mono-num" required>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Tender 2</label>
+            <select name="split_method_2" class="form-select form-select-sm">
+              {% if gw.upi_enabled %}<option value="upi" selected>UPI QR (Verified)</option>{% endif %}
+              {% if gw.card_enabled %}<option value="card">Card</option>{% endif %}
+              {% if gw.cash_enabled %}<option value="cash">Cash</option>{% endif %}
+              {% for om in gw.other_methods %}{% if om.enabled %}<option value="{{ om.code }}">{{ om.label }}</option>{% endif %}{% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Amount 2</label>
+            <input type="number" step="0.01" min="0.01" name="split_amount_2" value="{{ (rem_amt - (rem_amt / 2)|round(2))|round(2) }}" class="form-control form-control-sm font-mono-num" required>
+          </div>
+          <div class="col-12 col-md-2">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Apply Split</button>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="alert alert-success py-2 small mb-0 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-check-circle-fill me-2"></i>Bill settled in full ({{ p_status }}).</span>
+        <a href="{{ url_for('customer.order_invoice', order_code=selected_order.order_code, token=selected_order.tracking_token) }}" target="_blank" class="btn btn-sm btn-success">Open Customer Receipt</a>
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="mgr-card p-5 text-center text-muted">Select an active order on the left or create a walk-in POS bill to start billing.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const genBtn = document.getElementById("posGenUpiQrBtn");
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    let pollHandle = null;
+
+    genBtn?.addEventListener("click", async () => {
+      const code = genBtn.dataset.orderCode;
+      const amt = document.getElementById("posUpiAmountInput")?.value || "";
+      const box = document.getElementById("posUpiQrBox");
+      const statusEl = document.getElementById("posUpiQrStatus");
+      try {
+        const res = await fetch(`/manager/pos/orders/${encodeURIComponent(code)}/upi-qr`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+          body: JSON.stringify({ amount: amt }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || "Failed to generate QR");
+        document.getElementById("posUpiQrImg").src = d.qr_data_url;
+        document.getElementById("posUpiTxnRef").textContent = `${d.amount_formatted} · Ref: ${d.txn_ref}`;
+        box?.classList.remove("d-none");
+        if (pollHandle) clearInterval(pollHandle);
+        pollHandle = setInterval(async () => {
+          try {
+            const stRes = await fetch(d.status_url);
+            const st = await stRes.json();
+            if (st.payment_status === "Paid") {
+              clearInterval(pollHandle);
+              if (statusEl) statusEl.textContent = "Verified Paid! Reloading...";
+              window.location.reload();
+            }
+          } catch (_) {}
+        }, 3500);
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  })();
+</script>
+{% endblock %}

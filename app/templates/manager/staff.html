@@ -1,0 +1,423 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.staff') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.staff') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div>
+    <div class="fw-bold"><i class="bi bi-shield-lock-fill text-teal me-2"></i>Centralized Account &amp; Password Control</div>
+    <div class="small text-muted">All staff accounts, usernames, roles, permissions, and password resets are managed exclusively here. Existing passwords are never stored or displayed.</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="#addStaffPanel" id="openAddStaffBtn" class="btn btn-sm btn-dark"><i class="bi bi-person-plus-fill me-1"></i>Add Staff</a>
+    <a href="#loginHistorySection" class="btn btn-sm btn-outline-dark"><i class="bi bi-clock-history me-1"></i>View Login History</a>
+    <a href="{{ url_for('manager.access_control') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-sliders me-1"></i>Manage Permissions</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl">
+    <div class="mgr-card p-3">
+      <div class="small text-muted">{{ t('manager.staff_total') }}</div>
+      <div class="fs-4 fw-bold font-mono-num">{{ staff_kpis.total }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="mgr-card p-3 border-start border-success border-3">
+      <div class="small text-muted">{{ t('manager.staff_active') }}</div>
+      <div class="fs-4 fw-bold text-success font-mono-num">{{ staff_kpis.active }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="mgr-card p-3 border-start border-secondary border-3">
+      <div class="small text-muted">{{ t('manager.staff_inactive') }}</div>
+      <div class="fs-4 fw-bold text-secondary font-mono-num">{{ staff_kpis.inactive }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-6 col-xl">
+    <div class="mgr-card p-3 border-start border-warning border-3">
+      <div class="small text-muted">{{ t('manager.staff_kitchen') }}</div>
+      <div class="fs-4 fw-bold text-warning-emphasis font-mono-num">{{ staff_kpis.kitchen }}</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl">
+    <div class="mgr-card p-3 border-start border-info border-3">
+      <div class="small text-muted">{{ t('manager.staff_waiter') }}</div>
+      <div class="fs-4 fw-bold text-info-emphasis font-mono-num">{{ staff_kpis.waiter }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-4" id="addStaffPanel">
+    <div class="mgr-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-person-plus-fill me-2 text-teal"></i>Create Staff Account</h6>
+      <form method="POST" action="{{ url_for('manager.create_staff') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Full Name *</label>
+          <input type="text" name="full_name" id="createStaffFullName" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Unique Username *</label>
+          <input type="text" name="username" class="form-control form-control-sm font-mono-num" required minlength="3">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Work Email *</label>
+          <input type="email" name="email" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Role *</label>
+          <select name="role" class="form-select form-select-sm">
+            <option value="waiter">Waiter (Floor Desk)</option>
+            <option value="kitchen">Kitchen (KDS)</option>
+            <option value="manager">Manager (Control Center)</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small fw-semibold mb-0">Initial Temporary Password</label>
+            <button type="button" id="genCreatePwdBtn" class="btn btn-link btn-sm p-0 text-decoration-none">Generate Secure</button>
+          </div>
+          <div class="input-group input-group-sm">
+            <input type="password" id="createStaffPwd" name="password" class="form-control" minlength="8" placeholder="Leave blank if Auto-generate checked">
+            <button type="button" class="btn btn-outline-secondary toggle-vis-btn" data-target="createStaffPwd"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" name="auto_generate" value="true" id="createAutoGen">
+          <label class="form-check-label small" for="createAutoGen">Auto-generate setup credentials if blank</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" name="must_change_password" value="true" id="createForceChange" checked>
+          <label class="form-check-label small" for="createForceChange">Force password change on next login</label>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="is_active" value="true" id="createActive" checked>
+          <label class="form-check-label small" for="createActive">Activate account immediately</label>
+        </div>
+        <button type="submit" class="btn btn-dark btn-sm w-100">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="mgr-card p-3 mb-3">
+      <form method="GET" action="{{ url_for('manager.staff') }}" class="row g-2 align-items-center">
+        <div class="col-md-5">
+          <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search name, @username, or email...">
+        </div>
+        <div class="col-6 col-md-3">
+          <select name="role" class="form-select form-select-sm">
+            <option value="">All Roles</option>
+            <option value="kitchen" {% if role_filter == 'kitchen' %}selected{% endif %}>Kitchen</option>
+            <option value="waiter" {% if role_filter == 'waiter' %}selected{% endif %}>Waiter</option>
+            <option value="manager" {% if role_filter == 'manager' %}selected{% endif %}>Manager</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <select name="status" class="form-select form-select-sm">
+            <option value="">All Status</option>
+            <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+            <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+          <button type="submit" class="btn btn-sm btn-dark flex-fill">Filter</button>
+          <a href="{{ url_for('manager.staff') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="mgr-card overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Staff Name / Username</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Last Login</th>
+              <th>Created</th>
+              <th class="text-end">{{ t('common.actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in staff_rows %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ s.full_name }}</div>
+                <div class="text-muted font-mono-num" style="font-size: 0.75rem;">@{{ s.username }} &middot; {{ s.email }}</div>
+              </td>
+              <td><span class="badge bg-dark-subtle text-dark text-uppercase">{{ s.role }}</span></td>
+              <td>
+                <span class="badge {% if s.is_active %}bg-success-subtle text-success{% else %}bg-secondary{% endif %}">
+                  {{ 'Active' if s.is_active else 'Inactive' }}
+                </span>
+                {% if s.must_change_password %}<span class="badge bg-warning text-dark">Change Required</span>{% endif %}
+              </td>
+              <td class="text-muted">{{ format_date(s.last_login_at) if s.last_login_at else 'Never' }}</td>
+              <td class="text-muted">{{ format_date(s.created_at, include_time=False) }}</td>
+              <td class="text-end">
+                <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                  <button type="button" class="btn btn-sm btn-outline-primary edit-staff-btn"
+                    data-bs-toggle="modal" data-bs-target="#editStaffModal"
+                    data-staff-id="{{ s.id }}"
+                    data-username="{{ s.username }}"
+                    data-full-name="{{ s.full_name }}"
+                    data-email="{{ s.email }}"
+                    data-role="{{ 'manager' if s.is_manager else s.role }}">
+                    Edit
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger reset-pwd-modal-btn"
+                    data-bs-toggle="modal" data-bs-target="#resetPwdModal"
+                    data-staff-id="{{ s.id }}"
+                    data-username="{{ s.username }}">
+                    Reset Pass
+                  </button>
+                  <form method="POST" action="{{ url_for('manager.force_password_change', staff_id=s.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-dark" title="Require password change on next login">Force Change</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('manager.toggle_staff', staff_id=s.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">{{ 'Deactivate' if s.is_active else 'Activate' }}</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('manager.revoke_staff_sessions', staff_id=s.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-warning">Revoke</button>
+                  </form>
+                  <a href="{{ url_for('manager.access_control') }}#staff-{{ s.id }}" class="btn btn-sm btn-outline-info">Permissions</a>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No staff accounts match the active filters.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6" id="loginHistorySection">
+    <div class="mgr-card overflow-hidden h-100">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="bi bi-key-fill me-2 text-warning"></i>Password &amp; Credential Reset History</h6>
+        <a href="{{ url_for('manager.audit_logs') }}" class="small text-decoration-none">Full Audit Log</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 small">
+          <thead class="table-light">
+            <tr><th>Event</th><th>Target Staff</th><th>Actor</th><th>Time</th></tr>
+          </thead>
+          <tbody>
+            {% for ph in password_history %}
+            <tr>
+              <td><span class="badge bg-light text-dark border font-mono-num">{{ ph.action }}</span></td>
+              <td class="font-mono-num fw-semibold">{{ ph.target_id }}</td>
+              <td class="text-muted">{{ ph.actor_username }} ({{ ph.actor_role }})</td>
+              <td class="text-muted">{{ format_date(ph.created_at) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-3">No password reset events logged yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6" id="loginHistorySection">
+    <div class="mgr-card overflow-hidden h-100">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Recent Login Activity</h6>
+        <a href="{{ url_for('manager.access_control') }}" class="small text-decoration-none">Permissions Matrix</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 small">
+          <thead class="table-light">
+            <tr><th>Username</th><th>Role</th><th>Result</th><th>IP</th><th>Time</th></tr>
+          </thead>
+          <tbody>
+            {% for h in login_history %}
+            <tr>
+              <td class="font-mono-num fw-semibold">{{ h.username_attempted }}</td>
+              <td>{{ h.role or '-' }}</td>
+              <td>
+                <span class="badge {% if h.success %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                  {{ 'Success' if h.success else (h.failure_reason or 'Failed') }}
+                </span>
+              </td>
+              <td class="font-mono-num text-muted">{{ h.ip_address }}</td>
+              <td class="text-muted">{{ format_date(h.created_at) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No staff logins logged yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Staff Modal -->
+<div class="modal fade" id="editStaffModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="POST" id="editStaffForm" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Edit Staff Account (<span id="editStaffUsernameLabel"></span>)</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Full Name *</label>
+          <input type="text" name="full_name" id="editStaffFullName" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Username *</label>
+          <input type="text" name="username" id="editStaffUsernameInput" class="form-control form-control-sm font-mono-num" required minlength="3">
+          <div class="form-text" style="font-size: 0.72rem;">Changing a username immediately revokes active sessions for this account.</div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Email *</label>
+          <input type="email" name="email" id="editStaffEmail" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Role *</label>
+          <select name="role" id="editStaffRole" class="form-select form-select-sm">
+            <option value="waiter">Waiter</option>
+            <option value="kitchen">Kitchen</option>
+            <option value="manager">Manager</option>
+          </select>
+        </div>
+        <p class="small text-muted mb-0">Changing a role automatically updates default permissions and revokes older active sessions.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-dark">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Reset Password Modal -->
+<div class="modal fade" id="resetPwdModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="POST" id="resetPwdForm" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold text-danger">Reset Password for @<span id="resetPwdUsername"></span></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small fw-semibold mb-0">New Temporary Password</label>
+            <button type="button" id="genResetPwdBtn" class="btn btn-link btn-sm p-0 text-decoration-none">Generate Secure</button>
+          </div>
+          <div class="input-group input-group-sm">
+            <input type="password" name="new_password" id="resetPwdInput" class="form-control" minlength="8" placeholder="Leave blank if Auto-generate checked">
+            <button type="button" class="btn btn-outline-secondary toggle-vis-btn" data-target="resetPwdInput"><i class="bi bi-eye"></i></button>
+          </div>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" name="auto_generate" value="true" id="resetAutoGen">
+          <label class="form-check-label small" for="resetAutoGen">Auto-generate random temporary password if blank</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="force_change" value="true" id="resetForceChange" checked>
+          <label class="form-check-label small" for="resetForceChange">Force password change at next login &amp; revoke active sessions</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-danger">Reset Password &amp; Revoke Sessions</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    function generateStrongPassword() {
+      const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const lower = "abcdefghijkmnopqrstuvwxyz";
+      const nums = "23456789";
+      const syms = "!@#$%&*";
+      const all = upper + lower + nums + syms;
+      const pick = (pool) => {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return pool[arr[0] % pool.length];
+      };
+      const chars = [pick(upper), pick(lower), pick(nums), pick(syms)];
+      for (let i = 0; i < 8; i++) chars.push(pick(all));
+      for (let i = chars.length - 1; i > 0; i--) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        const j = arr[0] % (i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+      }
+      return chars.join("");
+    }
+
+    document.getElementById("genCreatePwdBtn")?.addEventListener("click", () => {
+      const inp = document.getElementById("createStaffPwd");
+      if (inp) {
+        inp.value = generateStrongPassword();
+        inp.type = "text";
+      }
+    });
+
+    document.getElementById("genResetPwdBtn")?.addEventListener("click", () => {
+      const inp = document.getElementById("resetPwdInput");
+      if (inp) {
+        inp.value = generateStrongPassword();
+        inp.type = "text";
+      }
+    });
+
+    document.querySelectorAll(".toggle-vis-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const inp = document.getElementById(btn.dataset.target);
+        if (!inp) return;
+        const hidden = inp.type === "password";
+        inp.type = hidden ? "text" : "password";
+        btn.innerHTML = hidden ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+      });
+    });
+
+    document.getElementById("openAddStaffBtn")?.addEventListener("click", () => {
+      setTimeout(() => document.getElementById("createStaffFullName")?.focus(), 120);
+    });
+
+    document.querySelectorAll(".edit-staff-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.staffId;
+        document.getElementById("editStaffForm").action = `/manager/staff/${id}/edit`;
+        document.getElementById("editStaffUsernameLabel").textContent = "@" + btn.dataset.username;
+        document.getElementById("editStaffUsernameInput").value = btn.dataset.username || "";
+        document.getElementById("editStaffFullName").value = btn.dataset.fullName || "";
+        document.getElementById("editStaffEmail").value = btn.dataset.email || "";
+        document.getElementById("editStaffRole").value = btn.dataset.role || "waiter";
+      });
+    });
+
+    document.querySelectorAll(".reset-pwd-modal-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.staffId;
+        document.getElementById("resetPwdForm").action = `/manager/staff/${id}/reset-password`;
+        document.getElementById("resetPwdUsername").textContent = btn.dataset.username;
+        document.getElementById("resetPwdInput").value = "";
+      });
+    });
+  })();
+</script>
+{% endblock %}

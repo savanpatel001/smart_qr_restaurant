@@ -1,0 +1,891 @@
+/* ==========================================================================
+   DineFlow QR — Commercial Hospitality SaaS Design System
+   Palette:
+     Charcoal:   #202A25
+     Cream:      #F6F1E8
+     Sage Green: #829477
+     Warm Gold:  #C99B62
+     White:      #FFFFFF
+   ========================================================================== */
+
+:root {
+  --df-charcoal: #202a25;
+  --df-cream: #f6f1e8;
+  --df-sage: #829477;
+  --df-sage-dark: #637558;
+  --df-sage-soft: rgba(130, 148, 119, 0.14);
+  --df-gold: #c99b62;
+  --df-gold-soft: rgba(201, 155, 98, 0.16);
+  --df-white: #ffffff;
+  --df-olive: var(--df-sage-dark);
+  --df-olive-hover: #526248;
+  --df-olive-soft: var(--df-sage-soft);
+  --df-beige: #e6ddd0;
+  --df-beige-light: #efe8dc;
+  --df-muted: #5c635e;
+  --df-border: #ddd4c6;
+  --df-dark: var(--df-charcoal);
+  --df-primary: var(--df-sage-dark);
+  --df-surface-muted: var(--df-beige-light);
+  --df-ink: var(--df-charcoal);
+  --df-success: #5a704e;
+  --df-warning: #b37828;
+  --df-danger: #9f3226;
+  --df-info: #3a5c6b;
+  --df-radius: 8px;
+  --df-radius-sm: 5px;
+  --df-shadow: 0 2px 10px rgba(32, 42, 37, 0.05);
+  --df-shadow-hover: 0 8px 22px rgba(32, 42, 37, 0.09);
+  --df-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", "Noto Sans Gujarati", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--df-charcoal);
+  background-color: var(--df-cream);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.font-display {
+  font-family: "Cormorant Garamond", "Noto Sans Gujarati", "Noto Sans Devanagari", Georgia, serif;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+}
+
+.font-mono-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Buttons & Interactive Controls (Clean, Flat, Restrained) ---------- */
+.btn-brand {
+  background-color: var(--df-olive);
+  border-color: var(--df-olive);
+  color: var(--df-white);
+  font-weight: 600;
+  border-radius: var(--df-radius-sm);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-brand:hover,
+.btn-brand:focus {
+  background-color: var(--df-olive-hover);
+  border-color: var(--df-olive-hover);
+  color: var(--df-white);
+}
+
+.btn-outline-brand {
+  color: var(--df-olive);
+  border-color: var(--df-olive);
+  background-color: transparent;
+  font-weight: 600;
+  border-radius: var(--df-radius-sm);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-outline-brand:hover,
+.btn-outline-brand:focus {
+  background-color: var(--df-olive);
+  border-color: var(--df-olive);
+  color: var(--df-white);
+}
+
+.btn-soft-brand {
+  background-color: var(--df-beige-light);
+  color: var(--df-charcoal);
+  border: 1px solid var(--df-beige);
+  font-weight: 600;
+  border-radius: var(--df-radius-sm);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-soft-brand:hover {
+  background-color: var(--df-olive);
+  border-color: var(--df-olive);
+  color: var(--df-white);
+}
+
+.btn-charcoal {
+  background-color: var(--df-charcoal);
+  border-color: var(--df-charcoal);
+  color: var(--df-white);
+  font-weight: 600;
+  border-radius: var(--df-radius-sm);
+}
+
+.btn-charcoal:hover {
+  background-color: #141414;
+  border-color: #141414;
+  color: var(--df-white);
+}
+
+/* ---------- Editorial Header & Navigation ---------- */
+.df-navbar {
+  background-color: var(--df-white);
+  border-bottom: 1px solid var(--df-beige);
+  z-index: 1030;
+}
+
+/* Eliminate 300ms mobile tap-zoom delay & prevent empty toast wrapper from intercepting header taps */
+a,
+button,
+.btn,
+.pill-category,
+.form-check-input,
+label {
+  touch-action: manipulation;
+}
+
+.toast-container {
+  pointer-events: none;
+}
+
+.toast-container .toast {
+  pointer-events: auto;
+}
+
+.df-navbar .nav-link {
+  color: var(--df-muted);
+  font-size: 0.87rem;
+  white-space: nowrap;
+  padding: 0.45rem 0.55rem;
+}
+
+.df-navbar .nav-link:hover,
+.df-navbar .nav-link.is-active {
+  color: var(--df-olive);
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--df-radius-sm);
+  background-color: var(--df-olive);
+  color: var(--df-white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+/* ---------- Hero Section ---------- */
+.df-hero {
+  background-color: var(--df-cream);
+  border-bottom: 1px solid var(--df-beige);
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: var(--df-radius-sm);
+  background-color: var(--df-beige-light);
+  border: 1px solid var(--df-beige);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--df-olive);
+}
+
+.hero-visual-frame {
+  border-radius: var(--df-radius);
+  overflow: hidden;
+  border: 1px solid var(--df-beige);
+  background-color: var(--df-white);
+}
+
+.hero-visual-frame img {
+  display: block;
+  width: 100%;
+  height: 440px;
+  object-fit: cover;
+}
+
+@media (max-width: 991.98px) {
+  .hero-visual-frame img {
+    height: 290px;
+  }
+}
+
+/* ---------- Crisp Architectural Cards & Interactive Feedback ---------- */
+.df-card {
+  background-color: var(--df-white);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  box-shadow: var(--df-shadow);
+  transition: border-color 0.2s var(--df-ease), box-shadow 0.2s var(--df-ease), transform 0.2s var(--df-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .df-card-hover:hover {
+    border-color: var(--df-gold);
+    box-shadow: var(--df-shadow-hover);
+    transform: translateY(-2px);
+  }
+}
+
+/* ---------- Food Menu Cards ---------- */
+.food-card {
+  background-color: var(--df-white);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  overflow: hidden;
+  box-shadow: var(--df-shadow);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.22s var(--df-ease), box-shadow 0.22s var(--df-ease), transform 0.22s var(--df-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .food-card:hover {
+    border-color: var(--df-gold);
+    box-shadow: var(--df-shadow-hover);
+    transform: translateY(-2px);
+  }
+
+  .food-card:hover .food-card-media img {
+    transform: scale(1.04);
+  }
+}
+
+.food-card-media {
+  position: relative;
+  height: 215px;
+  overflow: hidden;
+  background-color: var(--df-beige-light);
+}
+
+.food-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.38s var(--df-ease);
+}
+
+.food-card-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.veg-dot,
+.nonveg-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.96);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.veg-dot {
+  border: 1.5px solid var(--df-olive);
+}
+
+.veg-dot::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--df-olive);
+}
+
+.nonveg-dot {
+  border: 1.5px solid var(--df-danger);
+}
+
+.nonveg-dot::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--df-danger);
+}
+
+.pill-category {
+  border-radius: var(--df-radius-sm);
+  padding: 7px 14px;
+  font-weight: 600;
+  font-size: 0.86rem;
+  border: 1px solid var(--df-beige);
+  background: var(--df-white);
+  color: var(--df-charcoal);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pill-category:hover {
+  border-color: var(--df-olive);
+  color: var(--df-olive);
+}
+
+.pill-category.active {
+  background: var(--df-charcoal);
+  border-color: var(--df-charcoal);
+  color: var(--df-white);
+}
+
+/* ---------- Order Tracking Stepper ---------- */
+.order-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.step-node {
+  min-width: 0;
+  background: var(--df-white);
+  border: 1px solid var(--df-beige);
+  border-radius: var(--df-radius);
+  padding: 16px 12px;
+  text-align: center;
+}
+
+.step-node .step-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--df-radius-sm);
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  background: var(--df-beige-light);
+  color: var(--df-muted);
+}
+
+.step-node.completed {
+  border-color: var(--df-olive);
+  background: rgba(69, 86, 59, 0.04);
+}
+
+.step-node.completed .step-icon {
+  background: rgba(69, 86, 59, 0.15);
+  color: var(--df-olive);
+}
+
+.step-node.active {
+  border-color: var(--df-charcoal);
+  background: var(--df-beige-light);
+}
+
+.step-node.active .step-icon {
+  background: var(--df-olive);
+  color: var(--df-white);
+}
+
+@media (max-width: 767.98px) {
+  .order-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Kitchen Display System (KDS) — High-Contrast Utility ---------- */
+.kds-body {
+  background-color: var(--df-cream);
+  color: var(--df-charcoal);
+}
+
+.kds-header {
+  background-color: var(--df-charcoal);
+  color: var(--df-white);
+  border-bottom: 1px solid #383838;
+}
+
+.kds-ticket {
+  background-color: var(--df-white);
+  border: 1px solid var(--df-beige);
+  border-radius: var(--df-radius);
+  overflow: hidden;
+  box-shadow: var(--df-shadow);
+}
+
+.kds-ticket.status-Pending {
+  border-top: 4px solid var(--df-warning);
+}
+
+.kds-ticket.status-Preparing {
+  border-top: 4px solid var(--df-info);
+}
+
+.kds-ticket.status-Ready {
+  border-top: 4px solid var(--df-olive);
+}
+
+.kds-ticket.status-Completed {
+  border-top: 4px solid #9ca3af;
+  opacity: 0.78;
+}
+
+.kds-ticket.status-Cancelled {
+  border-top: 4px solid var(--df-danger);
+  opacity: 0.72;
+}
+
+.kds-table-badge {
+  background-color: var(--df-charcoal);
+  color: var(--df-white);
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: var(--df-radius-sm);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ---------- Admin Hospitality Console ---------- */
+.admin-body {
+  background-color: var(--df-cream);
+}
+
+.admin-sidebar {
+  width: 260px;
+  min-height: 100vh;
+  background-color: var(--df-charcoal);
+  color: #d6d0c6;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1030;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #363636;
+}
+
+.admin-sidebar .nav-link {
+  color: #c2bbb0;
+  border-radius: var(--df-radius-sm);
+  padding: 10px 14px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 3px;
+}
+
+.admin-sidebar .nav-link:hover {
+  color: var(--df-white);
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.admin-sidebar .nav-link.active {
+  color: var(--df-white);
+  background-color: var(--df-olive);
+}
+
+.admin-main {
+  margin-left: 260px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 991.98px) {
+  .admin-main {
+    margin-left: 0;
+  }
+}
+
+.kpi-card {
+  background-color: var(--df-white);
+  border: 1px solid var(--df-beige);
+  border-radius: var(--df-radius);
+  padding: 20px;
+  box-shadow: var(--df-shadow);
+}
+
+.kpi-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--df-radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  background-color: var(--df-beige-light);
+  color: var(--df-olive);
+}
+
+.table-clean th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--df-muted);
+  font-weight: 700;
+  background-color: var(--df-beige-light);
+  border-bottom: 1px solid var(--df-beige);
+  padding: 11px 12px;
+}
+
+.table-clean td {
+  padding: 12px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid #f0ebe2;
+}
+
+/* ---------- Mobile Sticky Cart Bar ---------- */
+.sticky-cart-bar {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(600px, calc(100% - 24px));
+  background-color: var(--df-charcoal);
+  color: var(--df-white);
+  border: 1px solid #3a3a3a;
+  border-radius: var(--df-radius);
+  padding: 12px 16px;
+  box-shadow: 0 8px 24px rgba(36, 36, 36, 0.22);
+  z-index: 1025;
+}
+
+/* ---------- Simple Solid Bar Chart (Sales Reports) ---------- */
+.chart-bar-wrap {
+  height: 210px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding-top: 20px;
+}
+
+.chart-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.chart-bar {
+  width: 100%;
+  max-width: 48px;
+  border-radius: 4px 4px 0 0;
+  background-color: var(--df-olive);
+}
+
+/* ---------- Bootstrap Component Overrides for Palette Cohesion ---------- */
+.form-control,
+.form-select {
+  border-color: var(--df-beige);
+  border-radius: var(--df-radius-sm);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--df-olive);
+  box-shadow: 0 0 0 0.2rem rgba(69, 86, 59, 0.15);
+}
+
+.form-check-input:checked {
+  background-color: var(--df-olive);
+  border-color: var(--df-olive);
+}
+
+.badge-beige {
+  background-color: var(--df-beige-light);
+  color: var(--df-charcoal);
+  border: 1px solid var(--df-beige);
+}
+
+.badge-olive {
+  background-color: var(--df-olive-soft);
+  color: var(--df-olive);
+  border: 1px solid rgba(69, 86, 59, 0.25);
+}
+
+.modal-content {
+  border-radius: var(--df-radius) !important;
+  border: 1px solid var(--df-beige) !important;
+}
+
+/* ---------- Private Central Manager Control Center (Charcoal / Cream / Sage / Gold) ---------- */
+.mgr-body {
+  background-color: var(--df-cream);
+  color: var(--df-charcoal);
+}
+
+.mgr-sidebar {
+  width: 268px;
+  min-height: 100vh;
+  background-color: var(--df-charcoal);
+  color: #e4ddd1;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  overflow-y: auto;
+  z-index: 1035;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid rgba(201, 155, 98, 0.22);
+}
+
+.mgr-sidebar .nav-link {
+  color: #cfc7ba;
+  border-radius: var(--df-radius-sm);
+  padding: 8px 12px;
+  font-weight: 500;
+  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+  transition: background-color 0.16s var(--df-ease), color 0.16s var(--df-ease);
+}
+
+.mgr-sidebar .nav-link:hover {
+  color: var(--df-white);
+  background-color: rgba(201, 155, 98, 0.14);
+}
+
+.mgr-sidebar .nav-link.active {
+  color: var(--df-white);
+  background-color: var(--df-sage-dark);
+  border-left: 3px solid var(--df-gold);
+}
+
+.mgr-main {
+  margin-left: 268px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 991.98px) {
+  .mgr-main {
+    margin-left: 0;
+  }
+}
+
+.mgr-topbar {
+  background: var(--df-white);
+  border-bottom: 1px solid var(--df-border);
+  z-index: 1020;
+}
+
+.mgr-card {
+  background: var(--df-white);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  box-shadow: var(--df-shadow);
+  transition: border-color 0.2s var(--df-ease), box-shadow 0.2s var(--df-ease);
+}
+
+.mgr-card:hover {
+  border-color: #cfc4b2;
+}
+
+.mgr-kpi-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.mgr-kpi-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--df-sage), var(--df-gold));
+  opacity: 0.78;
+}
+
+.mgr-kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--df-radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--df-sage-soft);
+  color: var(--df-sage-dark);
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.mgr-kpi-icon.is-gold {
+  background: var(--df-gold-soft);
+  color: #8f622a;
+}
+
+.mgr-search-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  background: var(--df-white);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  box-shadow: 0 10px 25px rgba(32, 42, 37, 0.14);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* ---------- KDS Columns & Waiter Priority Surfaces ---------- */
+.kds-column-card {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  padding: 12px;
+}
+
+.kds-timer-pill {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--df-radius-sm);
+  background: var(--df-beige-light);
+  color: var(--df-charcoal);
+  border: 1px solid var(--df-border);
+}
+
+.kds-timer-pill.is-urgent {
+  background: rgba(159, 50, 38, 0.12);
+  color: var(--df-danger);
+  border-color: rgba(159, 50, 38, 0.35);
+}
+
+/* ---------- Subtle Commercial SaaS Motion & Skeleton States ---------- */
+/* Note: Do NOT apply transform on .df-page-enter so position:fixed children/modals never lose viewport stacking */
+@keyframes dfFadeSlideUp {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dfSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dfTicketArrival {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+    box-shadow: 0 0 0 3px rgba(201, 155, 98, 0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: var(--df-shadow);
+  }
+}
+
+@keyframes dfPopPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes dfShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.df-page-enter {
+  animation: dfFadeSlideUp 0.22s var(--df-ease) backwards;
+}
+
+.df-slide-in {
+  animation: dfSlideInRight 0.22s var(--df-ease) both;
+}
+
+.kds-ticket-new {
+  animation: dfTicketArrival 0.45s var(--df-ease) both;
+}
+
+.df-cart-pop {
+  animation: dfPopPulse 0.24s var(--df-ease);
+}
+
+.df-skeleton {
+  background: linear-gradient(90deg, var(--df-beige-light) 25%, #f9f6f0 50%, var(--df-beige-light) 75%);
+  background-size: 200% 100%;
+  animation: dfShimmer 1.3s infinite linear;
+  border-radius: var(--df-radius-sm);
+}
+
+.df-chart-bar {
+  width: 100%;
+  max-width: 44px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, var(--df-sage) 0%, var(--df-sage-dark) 100%);
+  transform-origin: bottom;
+  transition: height 0.45s var(--df-ease), opacity 0.3s ease;
+}
+
+.df-chart-bar:hover {
+  background: linear-gradient(180deg, var(--df-gold) 0%, #a97a42 100%);
+}
+
+.df-hbar-track {
+  height: 8px;
+  background: var(--df-beige-light);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.df-hbar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--df-sage-dark);
+  transition: width 0.5s var(--df-ease);
+}
+
+.modal.fade .modal-dialog {
+  transition: transform 0.2s var(--df-ease);
+}
+
+.btn {
+  transition: background-color 0.16s var(--df-ease), border-color 0.16s var(--df-ease), transform 0.12s var(--df-ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .df-card-hover:hover,
+  .food-card:hover,
+  .food-card:hover .food-card-media img,
+  .btn:active:not(:disabled) {
+    transform: none !important;
+  }
+}

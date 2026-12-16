@@ -1,0 +1,444 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ t('admin.food_management') }} — {{ restaurant.brand }}{% endblock %}
+{% block admin_heading %}{{ t('admin.menu_cat_heading') }}{% endblock %}
+
+{% block admin_content %}
+<div class="df-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <h5 class="fw-bold mb-0">{{ t('admin.food_categories', count=categories|length) }}</h5>
+      <small class="text-muted">{{ t('admin.food_categories_sub') }}</small>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-dark rounded-1" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+        <i class="bi bi-folder-plus me-1"></i>{{ t('admin.add_category') }}
+      </button>
+      <button type="button" class="btn btn-brand rounded-1" data-bs-toggle="modal" data-bs-target="#addFoodModal">
+        <i class="bi bi-plus-lg me-1"></i>{{ t('admin.add_dish') }}
+      </button>
+    </div>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2">
+    {% for cat in categories %}
+    <div class="badge text-dark border rounded-1 px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2" style="background: var(--df-cream); border-color: var(--df-border) !important;">
+      <span><i class="bi {{ cat.icon }} me-1" style="color: var(--df-primary);"></i>{{ cat.localized_name(current_lang) }} ({{ cat.items|length }})</span>
+      {% if not cat.items %}
+      <form method="POST" action="{{ url_for('admin.delete_category', cat_id=cat.id) }}" class="d-inline m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-link p-0 text-danger text-decoration-none lh-1" title="{{ t('common.delete') }}">&times;</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="df-card overflow-hidden">
+  <div class="p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h5 class="fw-bold mb-0">{{ t('admin.menu_catalog', count=menu_items|length) }}</h5>
+      <small class="text-muted">{{ t('admin.menu_catalog_sub') }} &middot; <span id="adminVisibleFoodCount">{{ t('admin.showing_count', count=menu_items|length) }}</span></small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <input type="search" id="adminFoodSearch" class="form-control form-control-sm rounded-1" style="width: 240px;" placeholder="{{ t('admin.filter_dishes') }}">
+      <select id="adminCatFilter" class="form-select form-select-sm rounded-1" style="width: 190px;">
+        <option value="all">{{ t('admin.all_categories') }}</option>
+        {% for cat in categories %}
+        <option value="{{ cat.name }}">{{ cat.localized_name(current_lang) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-clean mb-0" id="adminFoodTable">
+      <thead>
+        <tr>
+          <th>{{ t('track.dish') }}</th>
+          <th>{{ t('admin.category') }}</th>
+          <th>{{ t('admin.type') }}</th>
+          <th>{{ t('admin.price') }}</th>
+          <th>{{ t('admin.prep_time') }}</th>
+          <th>{{ t('admin.status') }}</th>
+          <th class="text-end">{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in menu_items %}
+        {% set dish_name = item.localized_name(current_lang) %}
+        <tr data-food-row data-name="{{ dish_name|lower }} {{ item.name|lower }}" data-cat="{{ item.category.name }}">
+          <td>
+            <div class="d-flex align-items-center gap-3">
+              <img src="{{ url_for('static', filename=item.image_path) }}" alt="{{ dish_name }}"
+                   class="rounded-1 object-fit-cover flex-shrink-0" width="52" height="52">
+              <div>
+                <div class="fw-bold">{{ dish_name }}</div>
+                <div class="small text-muted text-truncate" style="max-width: 280px;">{{ item.localized_short_desc(current_lang) }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="small">{{ item.category.localized_name(current_lang) }}</td>
+          <td>
+            {% if item.is_veg %}
+            <span class="badge bg-success-subtle text-success rounded-1">{{ t('common.veg') }}</span>
+            {% else %}
+            <span class="badge bg-danger-subtle text-danger rounded-1">{{ t('common.non_veg') }}</span>
+            {% endif %}
+          </td>
+          <td class="fw-bold font-mono-num">{{ format_currency(item.price, restaurant.currency) }}</td>
+          <td class="small text-muted">{{ item.prep_time }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.toggle_food_availability', item_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm rounded-1 {% if item.is_available %}bg-success-subtle text-success border border-success-subtle{% else %}btn-secondary{% endif %}">
+                {{ t('admin.available') if item.is_available else t('common.sold_out') }}
+              </button>
+            </form>
+          </td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('customer.food_details', item_id=item.id) }}" class="btn btn-light border" title="{{ t('common.view') }}">
+                <i class="bi bi-eye"></i>
+              </a>
+              {% set ns = namespace(addon_lines=[]) %}
+              {% for a in item.addons %}
+                {% set _ = ns.addon_lines.append(a.get('name', '') ~ ' | ' ~ a.get('name_gu', '') ~ ' | ' ~ a.get('name_hi', '') ~ ' | ' ~ ('%.2f'|format(a.get('price', 0)))) %}
+              {% endfor %}
+              <button type="button"
+                      class="btn btn-light border"
+                      data-edit-food
+                      data-action="{{ url_for('admin.edit_food_item', item_id=item.id) }}"
+                      data-name="{{ item.name }}"
+                      data-name-gu="{{ item.name_gu }}"
+                      data-name-hi="{{ item.name_hi }}"
+                      data-cat-id="{{ item.category_id }}"
+                      data-price="{{ '%.2f'|format(item.price) }}"
+                      data-prep="{{ item.prep_time }}"
+                      data-calories="{{ item.calories }}"
+                      data-spice="{{ item.spice_level }}"
+                      data-allergens="{{ item.allergens|join(', ') }}"
+                      data-addons="{{ ns.addon_lines|join('\n') }}"
+                      data-bestseller="{{ '1' if item.is_bestseller else '0' }}"
+                      data-dietary="{{ 'veg' if item.is_veg else 'nonveg' }}"
+                      data-desc="{{ item.description }}"
+                      data-desc-gu="{{ item.description_gu }}"
+                      data-desc-hi="{{ item.description_hi }}"
+                      data-avail="{{ '1' if item.is_available else '0' }}"
+                      title="{{ t('common.edit') }}">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="POST" action="{{ url_for('admin.delete_food_item', item_id=item.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-light border text-danger" title="{{ t('common.delete') }}">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">{{ t('admin.no_dishes') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Dish Modal (Multilingual configurable fields) -->
+<div class="modal fade" id="addFoodModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content rounded-1 shadow-sm" style="border: 1px solid var(--df-border);" method="POST" action="{{ url_for('admin.create_food_item') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="meta_submitted" value="1">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">{{ t('admin.add_dish') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">{{ t('admin.dish_name') }}</label>
+            <input type="text" name="name" class="form-control rounded-1" required>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">{{ t('admin.category') }} *</label>
+            <select name="category_id" class="form-select rounded-1" required>
+              {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.localized_name(current_lang) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.dish_name_gu') }}</label>
+            <input type="text" name="name_gu" class="form-control rounded-1">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.dish_name_hi') }}</label>
+            <input type="text" name="name_hi" class="form-control rounded-1">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.price') }} ({{ restaurant.currency }}) *</label>
+            <input type="number" name="price" step="0.01" min="0.50" class="form-control rounded-1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.prep_time') }}</label>
+            <input type="text" name="prep_time" class="form-control rounded-1" value="12-15 min">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.calories') }}</label>
+            <input type="text" name="calories" class="form-control rounded-1" placeholder="{{ t('admin.calories_placeholder') }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.spice_level') }}</label>
+            <select name="spice_level" class="form-select rounded-1">
+              <option value="None">{{ t('spice.None') }}</option>
+              <option value="Mild" selected>{{ t('spice.Mild') }}</option>
+              <option value="Medium">{{ t('spice.Medium') }}</option>
+              <option value="Hot">{{ t('spice.Hot') }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">{{ t('admin.dietary_type') }}</label>
+            <select name="dietary" class="form-select rounded-1">
+              <option value="veg">{{ t('common.vegetarian') }}</option>
+              <option value="nonveg">{{ t('common.non_vegetarian') }}</option>
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">{{ t('admin.allergens') }}</label>
+            <input type="text" name="allergens" class="form-control rounded-1" placeholder="{{ t('admin.allergens_placeholder') }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">{{ t('admin.desc_en') }}</label>
+            <textarea name="description" class="form-control rounded-1" rows="2"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.desc_gu') }}</label>
+            <textarea name="description_gu" class="form-control rounded-1" rows="2"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.desc_hi') }}</label>
+            <textarea name="description_hi" class="form-control rounded-1" rows="2"></textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">{{ t('admin.addons_label') }}</label>
+            <textarea name="addons_text" class="form-control rounded-1 font-mono-num" rows="2" placeholder="{{ t('admin.addons_placeholder') }}"></textarea>
+            <div class="form-text">{{ t('admin.addons_help') }}</div>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">{{ t('admin.upload_image') }}</label>
+            <input type="file" name="image" class="form-control rounded-1" accept="image/png,image/jpeg,image/webp">
+          </div>
+          <div class="col-md-5 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="addFoodBestseller" name="is_bestseller" value="true">
+              <label class="form-check-label small fw-semibold" for="addFoodBestseller">{{ t('admin.is_bestseller') }}</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light rounded-1" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-brand rounded-1 px-4">{{ t('admin.create_dish') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Dish Modal -->
+<div class="modal fade" id="editFoodModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content rounded-1 shadow-sm" style="border: 1px solid var(--df-border);" id="editFoodForm" method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="meta_submitted" value="1">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">{{ t('admin.edit_dish') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">{{ t('admin.dish_name') }}</label>
+            <input type="text" id="editFoodName" name="name" class="form-control rounded-1" required>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">{{ t('admin.category') }} *</label>
+            <select id="editFoodCat" name="category_id" class="form-select rounded-1" required>
+              {% for cat in categories %}
+              <option value="{{ cat.id }}">{{ cat.localized_name(current_lang) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.dish_name_gu') }}</label>
+            <input type="text" id="editFoodNameGu" name="name_gu" class="form-control rounded-1">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.dish_name_hi') }}</label>
+            <input type="text" id="editFoodNameHi" name="name_hi" class="form-control rounded-1">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.price') }} ({{ restaurant.currency }}) *</label>
+            <input type="number" id="editFoodPrice" name="price" step="0.01" min="0.01" class="form-control rounded-1" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.prep_time') }}</label>
+            <input type="text" id="editFoodPrep" name="prep_time" class="form-control rounded-1">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.calories') }}</label>
+            <input type="text" id="editFoodCalories" name="calories" class="form-control rounded-1" placeholder="{{ t('admin.calories_placeholder') }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">{{ t('admin.spice_level') }}</label>
+            <select id="editFoodSpice" name="spice_level" class="form-select rounded-1">
+              <option value="None">{{ t('spice.None') }}</option>
+              <option value="Mild">{{ t('spice.Mild') }}</option>
+              <option value="Medium">{{ t('spice.Medium') }}</option>
+              <option value="Hot">{{ t('spice.Hot') }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">{{ t('admin.dietary_type') }}</label>
+            <select id="editFoodDietary" name="dietary" class="form-select rounded-1">
+              <option value="veg">{{ t('common.vegetarian') }}</option>
+              <option value="nonveg">{{ t('common.non_vegetarian') }}</option>
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">{{ t('admin.allergens') }}</label>
+            <input type="text" id="editFoodAllergens" name="allergens" class="form-control rounded-1" placeholder="{{ t('admin.allergens_placeholder') }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">{{ t('admin.desc_en') }}</label>
+            <textarea id="editFoodDesc" name="description" class="form-control rounded-1" rows="2"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.desc_gu') }}</label>
+            <textarea id="editFoodDescGu" name="description_gu" class="form-control rounded-1" rows="2"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">{{ t('admin.desc_hi') }}</label>
+            <textarea id="editFoodDescHi" name="description_hi" class="form-control rounded-1" rows="2"></textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">{{ t('admin.addons_label') }}</label>
+            <textarea id="editFoodAddons" name="addons_text" class="form-control rounded-1 font-mono-num" rows="3" placeholder="{{ t('admin.addons_placeholder') }}"></textarea>
+            <div class="form-text">{{ t('admin.addons_help') }}</div>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">{{ t('admin.replace_image') }}</label>
+            <input type="file" name="image" class="form-control rounded-1" accept="image/png,image/jpeg,image/webp">
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="editFoodAvail" name="is_available" value="true">
+              <label class="form-check-label small fw-semibold" for="editFoodAvail">{{ t('admin.available') }}</label>
+            </div>
+          </div>
+          <div class="col-md-4 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="editFoodBestseller" name="is_bestseller" value="true">
+              <label class="form-check-label small fw-semibold" for="editFoodBestseller">{{ t('admin.is_bestseller') }}</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light rounded-1" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-brand rounded-1 px-4">{{ t('admin.save_changes') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content rounded-1 shadow-sm" style="border: 1px solid var(--df-border);" method="POST" action="{{ url_for('admin.create_category') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">{{ t('admin.create_category') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">{{ t('admin.cat_name_en') }}</label>
+          <input type="text" name="name" class="form-control rounded-1" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">{{ t('admin.cat_name_gu') }}</label>
+          <input type="text" name="name_gu" class="form-control rounded-1">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">{{ t('admin.cat_name_hi') }}</label>
+          <input type="text" name="name_hi" class="form-control rounded-1">
+        </div>
+        <div class="mb-0">
+          <label class="form-label small fw-semibold">{{ t('admin.description') }}</label>
+          <input type="text" name="description" class="form-control rounded-1">
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light rounded-1" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-dark rounded-1 px-4">{{ t('admin.create_category') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const search = document.getElementById("adminFoodSearch");
+    const cat = document.getElementById("adminCatFilter");
+    const rows = document.querySelectorAll("[data-food-row]");
+    const countEl = document.getElementById("adminVisibleFoodCount");
+
+    function filter() {
+      const q = (search?.value || "").trim().toLowerCase();
+      const c = cat?.value || "all";
+      let visible = 0;
+      rows.forEach((r) => {
+        const matchQ = !q || r.dataset.name.includes(q);
+        const matchC = c === "all" || r.dataset.cat === c;
+        const show = matchQ && matchC;
+        r.classList.toggle("d-none", !show);
+        if (show) visible++;
+      });
+      if (countEl) {
+        const tpl = (window.DF_I18N?.admin?.showing_count) || "{{ t('admin.showing_count', count=0) }}".replace("0", "{count}");
+        countEl.textContent = tpl.replace("{count}", String(visible));
+      }
+    }
+    search?.addEventListener("input", filter);
+    cat?.addEventListener("change", filter);
+
+    document.querySelectorAll("[data-edit-food]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const form = document.getElementById("editFoodForm");
+        form.action = btn.dataset.action;
+        document.getElementById("editFoodName").value = btn.dataset.name;
+        document.getElementById("editFoodNameGu").value = btn.dataset.nameGu || "";
+        document.getElementById("editFoodNameHi").value = btn.dataset.nameHi || "";
+        document.getElementById("editFoodCat").value = btn.dataset.catId;
+        document.getElementById("editFoodPrice").value = btn.dataset.price;
+        document.getElementById("editFoodPrep").value = btn.dataset.prep;
+        document.getElementById("editFoodCalories").value = btn.dataset.calories || "";
+        document.getElementById("editFoodSpice").value = btn.dataset.spice || "Mild";
+        document.getElementById("editFoodAllergens").value = btn.dataset.allergens || "";
+        document.getElementById("editFoodAddons").value = btn.dataset.addons || "";
+        document.getElementById("editFoodDietary").value = btn.dataset.dietary;
+        document.getElementById("editFoodDesc").value = btn.dataset.desc;
+        document.getElementById("editFoodDescGu").value = btn.dataset.descGu || "";
+        document.getElementById("editFoodDescHi").value = btn.dataset.descHi || "";
+        document.getElementById("editFoodAvail").checked = btn.dataset.avail === "1";
+        document.getElementById("editFoodBestseller").checked = btn.dataset.bestseller === "1";
+        new bootstrap.Modal(document.getElementById("editFoodModal")).show();
+      });
+    });
+  })();
+</script>
+{% endblock %}

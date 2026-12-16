@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block layout %}
+<nav class="navbar navbar-expand-lg df-navbar sticky-top py-2">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark me-2" href="{{ url_for('customer.home') }}">
+      <span class="brand-mark flex-shrink-0"><i class="bi bi-qr-code-scan"></i></span>
+      <span class="font-display fs-5 text-truncate" style="max-width: 230px;">
+        {{ restaurant.restaurant_name }}
+      </span>
+    </a>
+
+    <div class="d-flex align-items-center gap-1 gap-sm-2 order-lg-3 flex-shrink-0">
+      {% include "partials/lang_selector.html" %}
+
+      <span class="badge badge-beige rounded-1 px-2 px-sm-2 py-2 d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0">
+        <i class="bi bi-geo-alt" style="color: var(--df-olive);"></i>
+        <span class="d-none d-xl-inline">{{ t('common.table') }}</span>
+        <span class="fw-bold font-mono-num" data-active-table>{{ active_table|default('T-01') }}</span>
+      </span>
+
+      <button type="button" class="btn btn-soft-brand btn-sm px-2 px-sm-3 text-nowrap flex-shrink-0" data-bs-toggle="modal" data-bs-target="#callWaiterModal" aria-label="{{ t('nav.call_waiter') }}">
+        <i class="bi bi-bell"></i><span class="d-none d-md-inline ms-1">{{ t('nav.call_waiter') }}</span>
+      </button>
+
+      <button type="button" class="btn btn-outline-dark btn-sm px-2 px-sm-3 text-nowrap flex-shrink-0" data-bs-toggle="modal" data-bs-target="#customerRequestModal" aria-label="{{ t('nav.feedback_request') }}">
+        <i class="bi bi-chat-square-text"></i><span class="d-none d-xl-inline ms-1">{{ t('nav.feedback_request') }}</span>
+      </button>
+
+      <a href="{{ url_for('customer.cart') }}" class="btn btn-brand btn-sm px-2 px-sm-3 position-relative text-nowrap flex-shrink-0">
+        <i class="bi bi-bag"></i><span class="d-none d-sm-inline ms-1">{{ t('nav.cart') }}</span>
+        <span class="badge bg-white text-dark rounded-1 ms-1 font-mono-num" data-cart-count>{{ cart_summary.total_qty if cart_summary else 0 }}</span>
+      </a>
+
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#customerNavbar" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </div>
+
+    <div class="collapse navbar-collapse order-lg-2" id="customerNavbar">
+      <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1">
+        <li class="nav-item">
+          <a class="nav-link fw-semibold {% if active_page == 'home' %}is-active{% endif %}" href="{{ url_for('customer.home') }}">{{ t('nav.home') }}</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link fw-semibold {% if active_page == 'menu' %}is-active{% endif %}" href="{{ url_for('customer.menu') }}">{{ t('nav.digital_menu') }}</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link fw-semibold {% if active_page == 'track' %}is-active{% endif %}" href="{{ url_for('customer.track_order') }}">{{ t('nav.track_order') }}</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="container pt-3">
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat if cat != 'message' else 'info' }} alert-dismissible fade show rounded-1 mb-2" role="alert">
+          {{ msg }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<main class="pb-5 mb-4 df-page-enter">
+  <div id="orderReadyBanner" class="container pt-3 d-none">
+    <div class="alert d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-1 mb-0 border" style="background: var(--df-olive); color: #fff; border-color: var(--df-olive-hover) !important;">
+      <div class="d-flex align-items-center gap-2 small fw-semibold">
+        <i class="bi bi-bell-fill"></i>
+        <span id="orderReadyBannerText"></span>
+      </div>
+      <a id="orderReadyBannerLink" href="{{ url_for('customer.track_order') }}" class="btn btn-sm bg-white text-dark fw-semibold rounded-1">
+        {{ t('nav.track_order') }} &rarr;
+      </a>
+    </div>
+  </div>
+  {% block content %}{% endblock %}
+</main>
+
+{% if active_page != 'cart' %}
+<div id="stickyCartBar" class="sticky-cart-bar {% if not cart_summary or cart_summary.total_qty == 0 %}d-none{% endif %}">
+  <div class="d-flex align-items-center justify-content-between gap-3">
+    <div>
+      <div class="small" style="color: #c8c0b4;">{{ t('nav.table_tray', table=active_table|default('T-01')) }}</div>
+      <div class="fw-bold">
+        <span data-cart-count>{{ cart_summary.total_qty if cart_summary else 0 }}</span>
+        &middot;
+        <span class="font-mono-num" data-cart-subtotal>{{ format_currency(cart_summary.subtotal if cart_summary else 0, restaurant.currency) }}</span>
+      </div>
+    </div>
+    <a href="{{ url_for('customer.cart') }}" class="btn btn-brand px-4">
+      {{ t('nav.view_cart') }} <i class="bi bi-arrow-right ms-1"></i>
+    </a>
+  </div>
+</div>
+{% endif %}
+
+<!-- Call Waiter Modal -->
+<div class="modal fade" id="callWaiterModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content shadow-sm" id="waiterCallForm">
+      <div class="modal-header border-bottom" style="border-color: var(--df-beige) !important;">
+        <h5 class="modal-title fw-bold font-display fs-4"><i class="bi bi-bell me-2" style="color: var(--df-olive);"></i>{{ t('waiter.modal_title') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">
+          {{ t('waiter.modal_desc', table=active_table|default('T-01')) }}
+        </p>
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">{{ t('waiter.reason_label') }}</label>
+          <select name="reason" class="form-select">
+            <option value="water_cutlery">{{ t('waiter.reasons.water_cutlery') }}</option>
+            <option value="allergy_menu">{{ t('waiter.reasons.allergy_menu') }}</option>
+            <option value="bill_request">{{ t('waiter.reasons.bill_request') }}</option>
+            <option value="table_assist">{{ t('waiter.reasons.table_assist') }}</option>
+          </select>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-semibold small">{{ t('waiter.note_label') }}</label>
+          <input type="text" name="note" class="form-control" placeholder="{{ t('waiter.note_placeholder') }}">
+        </div>
+      </div>
+      <div class="modal-footer border-top" style="border-color: var(--df-beige) !important;">
+        <button type="button" class="btn btn-soft-brand" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-brand px-4">{{ t('waiter.send_alert') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Dedicated Request Bill Modal -->
+<div class="modal fade" id="requestBillModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content shadow-sm" id="billRequestForm">
+      <input type="hidden" name="order_code" id="billReqOrderCode" value="">
+      <input type="hidden" name="tracking_token" id="billReqTrackingToken" value="">
+      <div class="modal-header border-bottom" style="border-color: var(--df-beige) !important;">
+        <h5 class="modal-title fw-bold font-display fs-4"><i class="bi bi-receipt me-2" style="color: var(--df-olive);"></i>{{ t('bill.modal_title') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">
+          {{ t('bill.modal_desc', table=active_table|default('T-01')) }}
+        </p>
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">{{ t('bill.payment_pref_label') }}</label>
+          <select name="payment_preference" class="form-select">
+            <option value="counter_cash">{{ t('bill.pref_cash') }}</option>
+            <option value="counter_card">{{ t('bill.pref_card') }}</option>
+            <option value="upi">{{ t('bill.pref_upi') }}</option>
+          </select>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-semibold small">{{ t('bill.note_label') }}</label>
+          <input type="text" name="note" class="form-control" placeholder="{{ t('bill.note_placeholder') }}">
+        </div>
+      </div>
+      <div class="modal-footer border-top" style="border-color: var(--df-beige) !important;">
+        <button type="button" class="btn btn-soft-brand" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-brand px-4">{{ t('bill.submit_btn') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Customer Feedback & Issue Request Modal -->
+<div class="modal fade" id="customerRequestModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content shadow-sm" id="customerRequestForm">
+      <div class="modal-header border-bottom" style="border-color: var(--df-beige) !important;">
+        <h5 class="modal-title fw-bold font-display fs-4"><i class="bi bi-chat-square-text me-2" style="color: var(--df-olive);"></i>{{ t('requests.modal_title') }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">{{ t('requests.modal_desc', table=active_table|default('T-01')) }}</p>
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">{{ t('requests.type_label') }}</label>
+          <select name="request_type" class="form-select">
+            <option value="complaint">{{ t('requests.type_complaint') }}</option>
+            <option value="feedback">{{ t('requests.type_feedback') }}</option>
+            <option value="service">{{ t('requests.type_service') }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">{{ t('requests.subject_label') }}</label>
+          <input type="text" name="subject" class="form-control" placeholder="{{ t('requests.subject_placeholder') }}" minlength="3" maxlength="160" required>
+        </div>
+        <div class="mb-0">
+          <label class="form-label fw-semibold small">{{ t('requests.message_label') }}</label>
+          <textarea name="message" class="form-control" rows="3" placeholder="{{ t('requests.message_placeholder') }}" minlength="2" maxlength="800" required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer border-top" style="border-color: var(--df-beige) !important;">
+        <button type="button" class="btn btn-soft-brand" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
+        <button type="submit" class="btn btn-brand px-4">{{ t('requests.submit_btn') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<footer class="border-top bg-white py-4 mt-5" style="border-color: var(--df-beige) !important;">
+  <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+    <div class="small text-muted">
+      <strong class="text-dark">{{ restaurant.restaurant_name }}</strong> &middot; {{ t('common.powered_by', brand=restaurant.brand) }}
+    </div>
+    <div class="d-flex flex-wrap gap-3 small">
+      <a href="{{ url_for('customer.menu') }}" class="text-decoration-none text-muted">{{ t('nav.digital_menu') }}</a>
+      <a href="{{ url_for('customer.cart') }}" class="text-decoration-none text-muted">{{ t('nav.cart') }}</a>
+      <a href="{{ url_for('customer.track_order') }}" class="text-decoration-none text-muted">{{ t('nav.track_order') }}</a>
+    </div>
+  </div>
+</footer>
+{% endblock %}

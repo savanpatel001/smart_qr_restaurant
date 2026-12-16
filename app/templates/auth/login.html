@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}{{ t('home.staff_login_btn') }} — {{ restaurant.brand }}{% endblock %}
+
+{% block layout %}
+<div class="min-vh-100 d-flex align-items-center py-5" style="background: var(--df-cream);">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-9 col-xl-8">
+        <div class="card rounded-1 overflow-hidden shadow-sm" style="border: 1px solid var(--df-border);">
+          <div class="row g-0">
+            <div class="col-md-5 p-4 p-lg-5 text-white d-flex flex-column justify-content-between"
+                 style="background: var(--df-dark);">
+              <div>
+                <a href="{{ url_for('customer.home') }}" class="d-inline-flex align-items-center gap-2 text-white text-decoration-none mb-4">
+                  <span class="brand-mark"><i class="bi {{ portal_meta.icon if portal_meta and portal_meta.icon else 'bi-qr-code-scan' }}"></i></span>
+                  <span class="fw-bold fs-5 font-display">{{ restaurant.brand }}</span>
+                </a>
+                <h3 class="fw-bold font-display mb-3">{{ portal_meta.title if portal_meta and portal_meta.title else t('auth.portal_title') }}</h3>
+                <p class="small mb-0" style="color: var(--df-beige);">{{ portal_meta.desc if portal_meta and portal_meta.desc else t('auth.portal_desc') }}</p>
+              </div>
+
+              <div class="mt-4 pt-3 border-top border-white border-opacity-10 small">
+                <div class="mb-2" style="color: var(--df-beige);">{{ t('auth.customer_pages') }}</div>
+                <div class="d-flex flex-wrap gap-2">
+                  <a href="{{ url_for('customer.home') }}" class="btn btn-sm btn-outline-light rounded-1">{{ t('nav.home') }}</a>
+                  <a href="{{ url_for('customer.menu') }}" class="btn btn-sm btn-outline-light rounded-1">{{ t('nav.digital_menu') }}</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-7 p-4 p-lg-5 bg-white">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-4">
+                <div>
+                  <span class="badge rounded-1 px-2 py-1 mb-2" style="background: var(--df-surface-muted); color: var(--df-primary); border: 1px solid var(--df-border);">{{ portal_meta.badge if portal_meta and portal_meta.badge else t('auth.badge') }}</span>
+                  <h4 class="fw-bold font-display mb-1">{{ t('auth.sign_in_heading', restaurant=restaurant.restaurant_name) }}</h4>
+                  <p class="text-muted small mb-0">{{ t('auth.sign_in_sub') }}</p>
+                </div>
+                {% include "partials/lang_selector.html" %}
+              </div>
+
+              {% if error %}
+              <div class="alert alert-danger rounded-1 py-2 small" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ error }}
+              </div>
+              {% endif %}
+
+              {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                  {% for cat, msg in messages %}
+                    <div class="alert alert-{{ cat if cat != 'message' else 'info' }} rounded-1 py-2 small" role="alert">{{ msg }}</div>
+                  {% endfor %}
+                {% endif %}
+              {% endwith %}
+
+              <form method="POST" action="{{ form_action or url_for('auth.login', next=request.args.get('next', '')) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="mb-3">
+                  <label for="loginUsername" class="form-label small fw-semibold">{{ t('auth.username_label') }}</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
+                    <input type="text" id="loginUsername" name="username" class="form-control" placeholder="{{ portal_meta.placeholder if portal_meta and portal_meta.placeholder else 'admin' }}" required autofocus>
+                  </div>
+                </div>
+
+                <div class="mb-4">
+                  <label for="loginPassword" class="form-label small fw-semibold">{{ t('auth.password_label') }}</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+                    <input type="password" id="loginPassword" name="password" class="form-control" required>
+                    <button type="button" class="btn btn-outline-secondary" id="togglePwdBtn" aria-label="Show password">
+                      <i class="bi bi-eye"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-brand w-100 btn-lg">
+                  <i class="bi bi-shield-lock me-2"></i>{{ t('auth.sign_in_btn') }}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const toggleBtn = document.getElementById("togglePwdBtn");
+    const pwdInput = document.getElementById("loginPassword");
+    toggleBtn?.addEventListener("click", () => {
+      const isPwd = pwdInput.type === "password";
+      pwdInput.type = isPwd ? "text" : "password";
+      toggleBtn.innerHTML = isPwd ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+    });
+  })();
+</script>
+{% endblock %}

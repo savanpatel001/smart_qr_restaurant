@@ -1,0 +1,226 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}Payment Settings — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}Settings &rarr; Payment Settings{% endblock %}
+
+{% block mgr_content %}
+<ul class="nav nav-pills mb-4 gap-2">
+  <li class="nav-item">
+    <a class="nav-link border text-dark bg-white" href="{{ url_for('manager.settings') }}"><i class="bi bi-sliders me-1"></i>General Settings</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link active bg-dark" href="{{ url_for('manager.payment_settings') }}"><i class="bi bi-qr-code-scan me-1"></i>Payment Settings (UPI &amp; Gateway)</a>
+  </li>
+</ul>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="mgr-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-shield-lock-fill text-success me-2"></i>Restaurant UPI &amp; Gateway Configuration</h6>
+        <span class="badge {% if gw.gateway_mode == 'live' %}bg-danger{% else %}bg-warning text-dark{% endif %} text-uppercase">
+          {{ gw.gateway_mode }} Mode
+        </span>
+      </div>
+
+      <form method="POST" action="{{ url_for('manager.payment_settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="payment_methods_configured" value="1">
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <div class="form-check form-switch p-2 px-3 rounded-1 border bg-light">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="upi_enabled" value="true" id="psUpiEnabled" {% if gw.upi_enabled %}checked{% endif %}>
+              <label class="form-check-label fw-semibold small" for="psUpiEnabled">UPI Payments &amp; Dynamic QR</label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch p-2 px-3 rounded-1 border bg-light">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="cash_enabled" value="true" id="psCashEnabled" {% if gw.cash_enabled %}checked{% endif %}>
+              <label class="form-check-label fw-semibold small" for="psCashEnabled">Cash Counter / POS</label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch p-2 px-3 rounded-1 border bg-light">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="card_enabled" value="true" id="psCardEnabled" {% if gw.card_enabled %}checked{% endif %}>
+              <label class="form-check-label fw-semibold small" for="psCardEnabled">Card Terminal / Gateway</label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check form-switch p-2 px-3 rounded-1 border bg-light">
+              <input class="form-check-input ms-0 me-2" type="checkbox" name="split_enabled" value="true" id="psSplitEnabled" {% if gw.split_enabled %}checked{% endif %}>
+              <label class="form-check-label fw-semibold small" for="psSplitEnabled">Split &amp; Partial Payments</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Restaurant UPI ID (VPA)</label>
+            <input type="text" name="upi_vpa" value="{{ gw.upi_vpa }}" class="form-control font-monospace" placeholder="merchant@okicici">
+            <div class="form-text" style="font-size: 0.72rem;">Changing active UPI ID creates a verified confirmation step before going live.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Account / Merchant Display Name</label>
+            <input type="text" name="account_display_name" value="{{ gw.account_display_name }}" class="form-control" maxlength="120" required>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Payment Gateway Provider</label>
+            <select name="gateway_provider" class="form-select">
+              <option value="direct_upi" {% if gw.gateway_provider == 'direct_upi' %}selected{% endif %}>Direct UPI Intent &amp; QR (No Secret Required)</option>
+              <option value="razorpay" {% if gw.gateway_provider == 'razorpay' %}selected{% endif %}>Razorpay UPI Gateway (Verified API + Webhook)</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Gateway Environment Mode</label>
+            <select name="gateway_mode" class="form-select">
+              <option value="test" {% if gw.gateway_mode == 'test' %}selected{% endif %}>Test / Sandbox Mode (Verify Here First)</option>
+              <option value="live" {% if gw.gateway_mode == 'live' %}selected{% endif %}>Live Production Mode</option>
+            </select>
+          </div>
+
+          <div class="col-12 pt-2 border-top">
+            <h6 class="small fw-bold mb-1">Server-Encrypted Gateway Credentials</h6>
+            <p class="text-muted mb-2" style="font-size: 0.76rem;">Keys are encrypted at rest with authenticated encryption and are never displayed back in full or exposed to customer browsers.</p>
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Gateway Key ID</label>
+            <input type="password" name="gateway_key_id" class="form-control font-monospace form-control-sm" placeholder="{{ gw.key_id_masked or 'Leave blank to keep/unset' }}" autocomplete="new-password">
+            <div class="form-text" style="font-size: 0.7rem;">Status: {{ 'Configured (' + gw.key_id_masked + ')' if gw.has_key_id else 'Not set' }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Gateway Key Secret</label>
+            <input type="password" name="gateway_key_secret" class="form-control font-monospace form-control-sm" placeholder="{{ '•••••••• (Stored)' if gw.has_key_secret else 'Enter new secret' }}" autocomplete="new-password">
+            <div class="form-text" style="font-size: 0.7rem;">Status: {{ 'Encrypted & Stored' if gw.has_key_secret else 'Not set' }}</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Webhook Secret</label>
+            <input type="password" name="gateway_webhook_secret" class="form-control font-monospace form-control-sm" placeholder="{{ '•••••••• (Stored)' if gw.has_webhook_secret else 'Enter webhook secret' }}" autocomplete="new-password">
+            <div class="form-text" style="font-size: 0.7rem;">Status: {{ 'Encrypted & Stored' if gw.has_webhook_secret else 'Not set' }}</div>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Other Configurable Payment Methods (comma-separated)</label>
+            <input type="text" name="other_methods_input" value="{{ gw.other_methods | map(attribute='label') | join(', ') }}" class="form-control form-control-sm" placeholder="e.g. Digital Wallet, Sodexo, Corporate Tab">
+            <div class="form-text" style="font-size: 0.72rem;">Managers can add custom POS tender modes available alongside UPI, Cash, Card, and Split.</div>
+          </div>
+
+          <div class="col-md-5">
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" name="receipt_printer_enabled" value="true" id="psPrinterEnabled" {% if gw.receipt_printer_enabled %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="psPrinterEnabled">Enable POS Receipt Printer Mode</label>
+            </div>
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">Receipt / Printer Header Note</label>
+            <input type="text" name="printer_header_note" value="{{ gw.printer_header_note }}" class="form-control form-control-sm" maxlength="255" placeholder="e.g. GSTIN: 24ABCDE1234F1Z5 · Thank you">
+          </div>
+
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="clear_gateway_keys" value="true" id="psClearKeys">
+              <label class="form-check-label small text-danger" for="psClearKeys">Clear stored gateway Key ID / Secrets for this restaurant</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-top">
+          <button type="submit" class="btn btn-dark px-4">Save Payment Settings</button>
+        </div>
+      </form>
+    </div>
+
+    {% if rps.pending_upi_vpa %}
+    <div class="mgr-card p-4 border-warning border-2 mb-4">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <span class="badge bg-warning text-dark mb-1">Safe UPI Verification Required</span>
+          <h6 class="fw-bold mb-0">Confirm New UPI Destination Before Activating</h6>
+        </div>
+      </div>
+      <p class="small text-muted mb-3">
+        Active UPI ID stays <strong class="font-monospace">{{ gw.upi_vpa or 'Unset' }}</strong> until you confirm switching to
+        <strong class="font-monospace text-dark">{{ rps.pending_upi_vpa }}</strong>.
+      </p>
+      <form method="POST" action="{{ url_for('manager.verify_pending_upi_vpa') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Confirmation Code *</label>
+          <input type="text" name="verification_code" class="form-control form-control-sm font-monospace" placeholder="6-char code" required>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label small fw-semibold">Manager Password *</label>
+          <input type="password" name="manager_password" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-sm btn-success w-100">Verify &amp; Activate</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="mgr-card p-4 mb-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-check-circle-fill text-success me-2"></i>Current Active Payment Configuration</h6>
+      <dl class="row small mb-0">
+        <dt class="col-5 text-muted">Online UPI</dt>
+        <dd class="col-7 fw-semibold">{{ 'Enabled' if gw.upi_enabled else 'Disabled' }}</dd>
+
+        <dt class="col-5 text-muted">Active Methods</dt>
+        <dd class="col-7 small">
+          {% if gw.upi_enabled %}<span class="badge bg-success-subtle text-success me-1">UPI</span>{% endif %}
+          {% if gw.cash_enabled %}<span class="badge bg-dark-subtle text-dark me-1">Cash</span>{% endif %}
+          {% if gw.card_enabled %}<span class="badge bg-primary-subtle text-primary me-1">Card</span>{% endif %}
+          {% if gw.split_enabled %}<span class="badge bg-info-subtle text-info-emphasis me-1">Split</span>{% endif %}
+          {% for om in gw.other_methods %}{% if om.enabled %}<span class="badge bg-secondary-subtle text-dark me-1">{{ om.label }}</span>{% endif %}{% endfor %}
+        </dd>
+
+        <dt class="col-5 text-muted">Active UPI ID</dt>
+        <dd class="col-7 font-monospace fw-bold">{{ gw.upi_vpa or 'Not configured' }}</dd>
+
+        <dt class="col-5 text-muted">Display Name</dt>
+        <dd class="col-7">{{ gw.account_display_name }}</dd>
+
+        <dt class="col-5 text-muted">Provider / Mode</dt>
+        <dd class="col-7 text-uppercase font-mono-num">{{ gw.gateway_provider }} ({{ gw.gateway_mode }})</dd>
+
+        <dt class="col-5 text-muted">Gateway Key</dt>
+        <dd class="col-7 font-mono-num">{{ gw.key_id_masked or 'Global env / Direct UPI' }}</dd>
+
+        <dt class="col-5 text-muted">Last Changed By</dt>
+        <dd class="col-7">{{ rps.updated_by.full_name + ' (@' + rps.updated_by.username + ')' if rps.updated_by else 'Initial Setup' }}</dd>
+
+        <dt class="col-5 text-muted">Last Changed (IST)</dt>
+        <dd class="col-7 font-mono-num">{{ updated_at_ist }}</dd>
+
+        <dt class="col-5 text-muted">VPA Verified (IST)</dt>
+        <dd class="col-7 font-mono-num">{{ verified_at_ist }}</dd>
+      </dl>
+    </div>
+
+    <div class="mgr-card overflow-hidden">
+      <div class="p-3 px-4 border-bottom"><h6 class="fw-bold mb-0"><i class="bi bi-journal-check me-2"></i>UPI Settings Audit Trail</h6></div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 small">
+          <thead class="table-light">
+            <tr><th>Action</th><th>Actor</th><th>Time (IST)</th></tr>
+          </thead>
+          <tbody>
+            {% for al in payment_setting_logs %}
+            <tr>
+              <td><span class="badge bg-light text-dark border font-mono-num" style="font-size: 0.7rem;">{{ al.action }}</span></td>
+              <td class="text-muted">{{ al.actor_username }}</td>
+              <td class="text-muted font-mono-num" style="font-size: 0.74rem;">{{ format_date(al.created_at) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-3">No UPI settings changes recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

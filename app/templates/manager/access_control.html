@@ -1,0 +1,71 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.access_control') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.access_control') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="row g-4 mb-4">
+  {% for s in staff_rows %}
+  <div class="col-lg-6" id="staff-{{ s.id }}">
+    <div class="mgr-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h6 class="fw-bold mb-0">{{ s.full_name }} (@{{ s.username }})</h6>
+          <small class="text-muted">Session v{{ s.session_version }} &middot; Role: {{ s.role }}</small>
+        </div>
+        <form method="POST" action="{{ url_for('manager.revoke_staff_sessions', staff_id=s.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-outline-warning">Revoke Sessions</button>
+        </form>
+      </div>
+      <form method="POST" action="{{ url_for('manager.update_permissions', staff_id=s.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Assigned Role</label>
+          <select name="role" class="form-select form-select-sm" style="max-width: 200px;">
+            {% for r in ['manager', 'kitchen', 'waiter'] %}
+            <option value="{{ r }}" {% if s.role == r or (r == 'manager' and s.role == 'admin') %}selected{% endif %}>{{ r|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-1 mb-3 small">
+          {% for perm in all_permissions %}
+          <div class="col-sm-6">
+            <label class="form-check">
+              <input class="form-check-input" type="checkbox" name="permissions" value="{{ perm }}" {% if perm in s.permissions %}checked{% endif %}>
+              <span class="form-check-label font-mono-num">{{ perm }}</span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-sm btn-dark">Save Permissions &amp; Rotate Sessions</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom"><h6 class="fw-bold mb-0">Recent Staff Login History</h6></div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small">
+      <thead class="table-light">
+        <tr><th>Username</th><th>Role</th><th>Result</th><th>IP</th><th>Reason</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+        {% for h in login_history %}
+        <tr>
+          <td class="font-mono-num fw-semibold">{{ h.username_attempted }}</td>
+          <td>{{ h.role or '-' }}</td>
+          <td><span class="badge {% if h.success %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">{{ 'Success' if h.success else 'Failed' }}</span></td>
+          <td class="font-mono-num text-muted">{{ h.ip_address }}</td>
+          <td class="text-muted">{{ h.failure_reason or '-' }}</td>
+          <td class="text-muted">{{ format_date(h.created_at) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No login history recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

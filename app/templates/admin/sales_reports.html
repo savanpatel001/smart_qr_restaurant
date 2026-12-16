@@ -1,0 +1,132 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ t('admin.sales_reports') }} — {{ restaurant.brand }}{% endblock %}
+{% block admin_heading %}{{ t('admin.reports_heading') }}{% endblock %}
+
+{% block admin_content %}
+<div class="df-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div class="small text-muted">
+    <i class="bi bi-database-check text-success me-1"></i>{{ t('admin.reports_db_note') }}
+  </div>
+  <a href="{{ url_for('admin.export_sales_csv') }}" class="btn btn-sm btn-outline-dark rounded-1">
+    <i class="bi bi-download me-1"></i>{{ t('admin.export_csv') }}
+  </a>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="text-muted small fw-semibold">{{ t('admin.gross_revenue') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ report.kpis.gross_revenue }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="text-muted small fw-semibold">{{ t('admin.active_completed_orders') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ report.kpis.total_orders }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="text-muted small fw-semibold">{{ t('admin.avg_order_value') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ report.kpis.avg_order_value }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="text-muted small fw-semibold">{{ t('admin.verified_paid_orders') }}</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">{{ report.kpis.paid_orders }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="df-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h5 class="fw-bold mb-0">{{ t('admin.daily_revenue_trend') }}</h5>
+          <small class="text-muted">{{ t('admin.daily_revenue_sub') }}</small>
+        </div>
+        <span class="badge bg-light text-dark border">{{ restaurant.currency }}</span>
+      </div>
+
+      {% if report.daily_revenue %}
+        {% set ns = namespace(max_rev=1) %}
+        {% for d in report.daily_revenue %}
+          {% if d.revenue > ns.max_rev %}{% set ns.max_rev = d.revenue %}{% endif %}
+        {% endfor %}
+        <div class="chart-bar-wrap border-bottom pb-2">
+          {% for day in report.daily_revenue %}
+          {% set height_pct = ((day.revenue / ns.max_rev) * 100)|round|int %}
+          <div class="chart-bar-col">
+            <div class="small fw-bold font-mono-num text-muted mb-1" style="font-size: 0.75rem;">{{ format_currency(day.revenue, restaurant.currency) }}</div>
+            <div class="chart-bar" style="height: {{ [height_pct, 8]|max }}%;" title="{{ day.day }}: {{ format_currency(day.revenue, restaurant.currency) }}"></div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex gap-3 pt-2">
+          {% for day in report.daily_revenue %}
+          <div class="flex-fill text-center small fw-semibold text-muted">{{ day.day }}</div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small py-5 text-center">{{ t('admin.no_sales_data') }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="df-card p-4 h-100">
+      <h5 class="fw-bold mb-1">{{ t('admin.revenue_by_category') }}</h5>
+      <small class="text-muted d-block mb-4">{{ t('admin.share_of_sales') }}</small>
+
+      {% for cat in report.category_split %}
+      <div class="mb-3">
+        <div class="d-flex justify-content-between small fw-semibold mb-1">
+          <span>{{ cat.name }}</span>
+          <span class="font-mono-num">{{ cat.amount }} ({{ cat.percent }}%)</span>
+        </div>
+        <div class="progress rounded-1" style="height: 8px; background: var(--df-surface-muted);">
+          <div class="progress-bar" role="progressbar" style="width: {{ cat.percent }}%; background-color: var(--df-primary);"></div>
+        </div>
+      </div>
+      {% else %}
+      <p class="small text-muted">{{ t('admin.no_cat_sales') }}</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="df-card overflow-hidden">
+  <div class="p-4 border-bottom">
+    <h5 class="fw-bold mb-0">{{ t('admin.top_selling_items') }}</h5>
+    <small class="text-muted">{{ t('admin.ranked_by_vol') }}</small>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-clean mb-0">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{{ t('admin.dish_col') }}</th>
+          <th>{{ t('admin.category') }}</th>
+          <th class="text-center">{{ t('admin.units_sold') }}</th>
+          <th class="text-end">{{ t('admin.revenue_col') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in report.top_items %}
+        <tr>
+          <td class="fw-bold text-muted">{{ loop.index }}</td>
+          <td class="fw-bold">{{ item.name }}</td>
+          <td class="small text-muted">{{ item.category }}</td>
+          <td class="text-center font-mono-num">{{ item.qty_sold }}</td>
+          <td class="text-end fw-bold font-mono-num">{{ format_currency(item.revenue, restaurant.currency) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">{{ t('admin.no_sold_items') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

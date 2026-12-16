@@ -1,0 +1,289 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}History &amp; Reports — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}History &amp; Reports{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap gap-1">
+      {% for p_key, p_lbl in [
+        ('today', 'Today'),
+        ('yesterday', 'Yesterday'),
+        ('weekly', 'Last 7 Days'),
+        ('last30', 'Last 30 Days'),
+        ('monthly', 'This Month'),
+        ('all', 'All Time'),
+      ] %}
+      <a href="{{ url_for('manager.history', tab=active_tab, period=p_key, q=filter_params.q, per_page=filter_params.per_page) }}"
+         class="btn btn-sm {% if filter_params.period == p_key %}btn-dark{% else %}btn-outline-secondary{% endif %}">
+        {{ p_lbl }}
+      </a>
+      {% endfor %}
+    </div>
+    <a href="{{ url_for('manager.export_reports_csv', period=filter_params.period, date=filter_params.date, start_date=filter_params.start_date, end_date=filter_params.end_date) }}" class="btn btn-sm btn-success">
+      <i class="bi bi-download me-1"></i>{{ t('admin.export_csv') }}
+    </a>
+  </div>
+
+  <div class="row g-2 align-items-end">
+    <div class="col-lg-4">
+      <form method="GET" action="{{ url_for('manager.history') }}" class="d-flex gap-2 align-items-end">
+        <input type="hidden" name="tab" value="{{ active_tab }}">
+        <input type="hidden" name="period" value="{{ filter_params.period }}">
+        <input type="hidden" name="date" value="{{ filter_params.date }}">
+        <input type="hidden" name="start_date" value="{{ filter_params.start_date }}">
+        <input type="hidden" name="end_date" value="{{ filter_params.end_date }}">
+        <div class="flex-fill">
+          <label class="form-label small text-muted mb-1">Search (Order ID, Guest, Txn Ref, Staff Username)</label>
+          <input type="search" name="q" value="{{ filter_params.q }}" class="form-control form-control-sm" placeholder="e.g. ORD-, TXN, waiter_1...">
+        </div>
+        <button type="submit" class="btn btn-sm btn-dark">Search</button>
+      </form>
+    </div>
+    <div class="col-lg-3">
+      <form method="GET" action="{{ url_for('manager.history') }}" class="d-flex gap-2 align-items-end">
+        <input type="hidden" name="tab" value="{{ active_tab }}">
+        <input type="hidden" name="period" value="date">
+        <input type="hidden" name="q" value="{{ filter_params.q }}">
+        <div class="flex-fill">
+          <label class="form-label small text-muted mb-1">Specific Date (IST)</label>
+          <input type="date" name="date" value="{{ filter_params.date }}" class="form-control form-control-sm" required>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-dark">View</button>
+      </form>
+    </div>
+    <div class="col-lg-5">
+      <form method="GET" action="{{ url_for('manager.history') }}" class="d-flex flex-wrap gap-2 align-items-end">
+        <input type="hidden" name="tab" value="{{ active_tab }}">
+        <input type="hidden" name="period" value="custom">
+        <input type="hidden" name="q" value="{{ filter_params.q }}">
+        <div class="flex-fill">
+          <label class="form-label small text-muted mb-1">From (IST)</label>
+          <input type="date" name="start_date" value="{{ filter_params.start_date }}" class="form-control form-control-sm" required>
+        </div>
+        <div class="flex-fill">
+          <label class="form-label small text-muted mb-1">To (IST)</label>
+          <input type="date" name="end_date" value="{{ filter_params.end_date }}" class="form-control form-control-sm" required>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-dark">Custom Range</button>
+      </form>
+    </div>
+  </div>
+  <div class="mt-2 pt-2 border-top d-flex flex-wrap justify-content-between align-items-center small text-muted gap-2">
+    <span>Active Window: <strong class="text-dark">{{ period_info.label }}</strong> &middot; Timezone: <strong>{{ period_info.timezone }}</strong></span>
+    <span>Historical records are permanently preserved across midnight IST daily resets.</span>
+  </div>
+</div>
+
+<ul class="nav nav-pills mb-3 gap-1">
+  {% for t_key, t_lbl, t_cnt in [
+    ('orders', 'Order History', counts.orders),
+    ('payments', 'Payment History', counts.payments),
+    ('requests', 'Customer Request History', counts.requests),
+    ('staff_activity', 'Staff Activity History', counts.staff_activity),
+    ('login_history', 'Login History', counts.login_history),
+    ('sales', 'Sales Reports', none),
+  ] %}
+  <li class="nav-item">
+    <a class="nav-link {% if active_tab == t_key %}active bg-dark text-white{% else %}bg-white border text-dark{% endif %}"
+       href="{{ url_for('manager.history', tab=t_key, period=filter_params.period, date=filter_params.date, start_date=filter_params.start_date, end_date=filter_params.end_date, q=filter_params.q, per_page=filter_params.per_page) }}">
+      {{ t_lbl }}
+      {% if t_cnt is not none %}<span class="badge {% if active_tab == t_key %}bg-light text-dark{% else %}bg-secondary-subtle text-dark{% endif %} ms-1 font-mono-num">{{ t_cnt }}</span>{% endif %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if active_tab == 'sales' and report %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.gross_revenue') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.gross_revenue }}</div></div></div>
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.active_completed_orders') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.total_orders }}</div><small class="text-muted">Completed: {{ report.kpis.completed_orders }} &middot; Cancelled: {{ report.kpis.cancelled_orders }}</small></div></div>
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.avg_order_value') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.avg_order_value }}</div></div></div>
+  <div class="col-md-3"><div class="mgr-card p-3"><small class="text-muted">{{ t('admin.verified_paid_orders') }}</small><div class="fs-4 fw-bold font-mono-num">{{ report.kpis.paid_orders }}</div></div></div>
+</div>
+
+<div class="mgr-card overflow-hidden mb-4">
+  <div class="p-3 px-4 border-bottom"><h6 class="fw-bold mb-0">Daily Business Date Breakdown ({{ period_info.timezone }})</h6></div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 small">
+      <thead class="table-light"><tr><th>Business Date</th><th>Orders</th><th class="text-end">Revenue</th></tr></thead>
+      <tbody>
+        {% for d in report.daily_revenue %}
+        <tr>
+          <td class="font-mono-num fw-semibold">{{ d.date }} ({{ d.day }})</td>
+          <td class="font-mono-num">{{ d.orders }}</td>
+          <td class="text-end font-mono-num fw-bold">{{ format_currency(d.revenue, restaurant.currency) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="text-center text-muted py-3">No orders in selected date range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="mgr-card p-4 h-100">
+      <h6 class="fw-bold mb-3">{{ t('admin.revenue_by_category') }}</h6>
+      {% for cat in report.category_split %}
+      <div class="mb-3">
+        <div class="d-flex justify-content-between small mb-1"><span>{{ cat.name }}</span><span class="font-mono-num fw-bold">{{ cat.amount }} ({{ cat.percent }}%)</span></div>
+        <div class="progress" style="height: 8px;"><div class="progress-bar bg-dark" style="width: {{ cat.percent }}%;"></div></div>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">{{ t('admin.no_cat_sales') }}</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="mgr-card p-4 h-100">
+      <h6 class="fw-bold mb-3">{{ t('admin.top_selling_items') }}</h6>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 small">
+          <thead><tr><th>{{ t('admin.dish_col') }}</th><th>{{ t('admin.units_sold') }}</th><th class="text-end">{{ t('admin.revenue_col') }}</th></tr></thead>
+          <tbody>
+            {% for it in report.top_items %}
+            <tr><td>{{ it.name }}</td><td class="font-mono-num">{{ it.qty_sold }}</td><td class="text-end font-mono-num fw-bold">{{ format_currency(it.revenue, restaurant.currency) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted text-center py-3">{{ t('admin.no_item_sales') }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="mgr-card overflow-hidden">
+  <div class="table-responsive">
+    {% if active_tab == 'orders' %}
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Order Code</th><th>Table</th><th>Guest</th><th>Status</th><th>Payment</th><th>Time (IST)</th><th>Prep / Total</th><th class="text-end">Total</th><th class="text-end">Timeline</th></tr>
+      </thead>
+      <tbody>
+        {% for o in items %}
+        <tr>
+          <td class="fw-bold font-mono-num">{{ o.order_code }}</td>
+          <td><span class="badge bg-light text-dark border">{{ o.table.table_number if o.table else '-' }}</span></td>
+          <td>{{ o.customer_name }}</td>
+          <td><span class="badge bg-secondary-subtle text-dark">{{ o.status }}</span></td>
+          <td>{{ o.payment.status if o.payment else 'Unpaid' }}</td>
+          <td class="text-muted font-mono-num">{{ format_date(o.created_at) }}</td>
+          <td class="text-muted font-mono-num">{{ o.prep_duration_display }} / {{ o.total_duration_display }}</td>
+          <td class="text-end fw-semibold font-mono-num">{{ format_currency(o.total_amount, restaurant.currency) }}</td>
+          <td class="text-end"><a href="{{ url_for('manager.order_timeline', order_code=o.order_code) }}" class="btn btn-sm btn-outline-dark py-0 px-2">Timeline</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted py-4">No orders match the selected window and search filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% elif active_tab == 'payments' %}
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Order Code</th><th>Guest</th><th>Method / App</th><th>Status</th><th>Transaction Ref / Gateway ID</th><th>Created (IST)</th><th class="text-end">Amount</th></tr>
+      </thead>
+      <tbody>
+        {% for p in items %}
+        <tr>
+          <td class="fw-bold font-mono-num"><a href="{{ url_for('manager.order_timeline', order_code=p.order.order_code) }}" class="text-decoration-none">{{ p.order.order_code }}</a></td>
+          <td>{{ p.order.customer_name }}</td>
+          <td>{{ p.payment_method }}{% if p.upi_app %} &middot; {{ p.upi_app|upper }}{% endif %}</td>
+          <td><span class="badge {% if p.status == 'Paid' %}bg-success-subtle text-success{% elif p.status in ['Failed', 'Cancelled', 'Expired'] %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-dark{% endif %}">{{ p.status }}</span></td>
+          <td class="font-mono-num text-muted">{{ p.transaction_ref or p.upi_txn_ref or p.gateway_payment_id or p.gateway_order_id or '—' }}</td>
+          <td class="text-muted font-mono-num">{{ format_date(p.created_at) }}</td>
+          <td class="text-end fw-semibold font-mono-num">{{ format_currency(p.amount, restaurant.currency) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No payment records match the selected filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% elif active_tab == 'requests' %}
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Code</th><th>Type</th><th>Guest</th><th>Subject</th><th>Priority</th><th>Status</th><th>Created (IST)</th><th>Resolved (IST)</th></tr>
+      </thead>
+      <tbody>
+        {% for req in items %}
+        <tr>
+          <td class="fw-bold font-mono-num">{{ req.request_code }}</td>
+          <td><span class="badge bg-light text-dark border text-uppercase">{{ req.request_type }}</span></td>
+          <td>{{ req.customer_name }}</td>
+          <td>{{ req.subject }}</td>
+          <td>{{ req.priority }}</td>
+          <td><span class="badge bg-secondary-subtle text-dark">{{ req.status }}</span></td>
+          <td class="text-muted font-mono-num">{{ format_date(req.created_at) }}</td>
+          <td class="text-muted font-mono-num">{{ format_date(req.resolved_at) if req.resolved_at else '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No customer requests match the selected filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% elif active_tab == 'staff_activity' %}
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Time (IST)</th><th>Staff Username</th><th>Role</th><th>Action</th><th>Target</th><th>IP</th></tr>
+      </thead>
+      <tbody>
+        {% for a in items %}
+        <tr>
+          <td class="text-muted font-mono-num">{{ format_date(a.created_at) }}</td>
+          <td class="fw-semibold font-mono-num">{{ a.actor_username }}</td>
+          <td class="text-uppercase">{{ a.actor_role or '-' }}</td>
+          <td><span class="badge bg-light text-dark border font-mono-num">{{ a.action }}</span></td>
+          <td class="font-mono-num">{{ a.target_type }}:{{ a.target_id }}</td>
+          <td class="text-muted font-mono-num">{{ a.ip_address }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No staff activity logged in this window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% elif active_tab == 'login_history' %}
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Time (IST)</th><th>Username Attempted</th><th>Role</th><th>Outcome</th><th>IP</th></tr>
+      </thead>
+      <tbody>
+        {% for h in items %}
+        <tr>
+          <td class="text-muted font-mono-num">{{ format_date(h.created_at) }}</td>
+          <td class="fw-semibold font-mono-num">{{ h.username_attempted }}</td>
+          <td class="text-uppercase">{{ h.role or '-' }}</td>
+          <td>
+            <span class="badge {% if h.success %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+              {{ 'Success' if h.success else (h.failure_reason or 'Failed') }}
+            </span>
+          </td>
+          <td class="text-muted font-mono-num">{{ h.ip_address }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No login events match the selected filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+
+  {% if pagination and pagination.pages > 1 %}
+  <div class="p-3 px-4 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+    <span class="text-muted">Page <strong>{{ pagination.page }}</strong> of <strong>{{ pagination.pages }}</strong> ({{ pagination.total }} total records)</span>
+    <nav aria-label="History pagination">
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('manager.history', tab=active_tab, period=filter_params.period, date=filter_params.date, start_date=filter_params.start_date, end_date=filter_params.end_date, q=filter_params.q, per_page=filter_params.per_page, page=pagination.prev_num if pagination.has_prev else 1) }}">Previous</a>
+        </li>
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('manager.history', tab=active_tab, period=filter_params.period, date=filter_params.date, start_date=filter_params.start_date, end_date=filter_params.end_date, q=filter_params.q, per_page=filter_params.per_page, page=pagination.next_num if pagination.has_next else pagination.pages) }}">Next</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

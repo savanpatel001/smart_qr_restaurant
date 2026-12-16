@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ heading|default('QR Code Issue') }} — {{ t('common.app_name') }}{% endblock %}
+
+{% block layout %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center p-3 p-md-4" style="background: var(--df-cream);">
+  <div class="df-card p-4 p-md-5 text-center w-100" style="max-width: 480px;">
+    <div class="fs-1 mb-3" style="color: var(--df-gold);">
+      <i class="bi {{ icon|default('bi-qr-code') }}"></i>
+    </div>
+    <span class="badge rounded-1 px-2 py-1 mb-2" style="background: var(--df-beige-light); color: var(--df-dark); border: 1px solid var(--df-border);">
+      {{ code_label|default('Table QR Verification') }}
+    </span>
+    <h2 class="fw-bold font-display mb-2">{{ heading|default('Invalid or Expired Table QR') }}</h2>
+    <p class="text-muted small mb-4">{{ message|default('This table QR code could not be verified. Please scan the updated QR standee on your table or ask a server for help.') }}</p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <a href="{{ url_for('customer.home') }}" class="btn btn-brand rounded-1 px-4">{{ t('nav.home') }}</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.customer_requests') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.customer_requests') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4">
+  <form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+    <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" style="width: 220px;" placeholder="{{ t('common.search') }}...">
+    <select name="status" class="form-select form-select-sm" style="width: 150px;">
+      <option value="">All Statuses</option>
+      {% for st in ['New','Assigned','In Progress','Resolved','Closed'] %}
+      <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <select name="priority" class="form-select form-select-sm" style="width: 140px;">
+      <option value="">All Priorities</option>
+      {% for pr in ['Low','Normal','High','Urgent'] %}
+      <option value="{{ pr }}" {% if filters.priority == pr %}selected{% endif %}>{{ pr }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm btn-dark">Filter</button>
+  </form>
+</div>
+
+<div class="row g-3">
+  {% for req in requests_list %}
+  <div class="col-lg-6">
+    <div class="mgr-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <span class="badge bg-dark font-mono-num me-1">{{ req.request_code }}</span>
+          <span class="badge bg-info-subtle text-dark text-uppercase">{{ req.request_type }}</span>
+          {% if req.table %}<span class="badge bg-light text-dark border">{{ req.table.table_number }}</span>{% endif %}
+          {% if req.order %}<span class="badge bg-light text-dark border font-mono-num">{{ req.order.order_code }}</span>{% endif %}
+        </div>
+        <span class="badge {% if req.priority in ['High','Urgent'] %}bg-danger{% else %}bg-secondary{% endif %}">{{ req.priority }} &middot; {{ req.status }}</span>
+      </div>
+
+      <h6 class="fw-bold mb-1">{{ req.subject }}</h6>
+      <p class="small text-muted mb-2">{{ req.message }}</p>
+      <div class="small text-muted mb-3">Guest: <strong>{{ req.customer_name }}</strong> &middot; {{ format_date(req.created_at) }}</div>
+
+      <form method="POST" action="{{ url_for('manager.update_customer_request', req_id=req.id) }}" class="border-top pt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2 mb-2">
+          <div class="col-sm-4">
+            <label class="form-label small fw-semibold mb-1">Status</label>
+            <select name="status" class="form-select form-select-sm">
+              {% for st in ['New','Assigned','In Progress','Resolved','Closed'] %}
+              <option value="{{ st }}" {% if req.status == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label small fw-semibold mb-1">Priority</label>
+            <select name="priority" class="form-select form-select-sm">
+              {% for pr in ['Low','Normal','High','Urgent'] %}
+              <option value="{{ pr }}" {% if req.priority == pr %}selected{% endif %}>{{ pr }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label small fw-semibold mb-1">Assign Staff</label>
+            <select name="assigned_staff_id" class="form-select form-select-sm">
+              <option value="">Unassigned</option>
+              {% for s in staff_list %}
+              <option value="{{ s.id }}" {% if req.assigned_staff_id == s.id %}selected{% endif %}>{{ s.full_name }} ({{ s.role }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Reply to Customer (visible on Track Order)</label>
+          <input type="text" name="customer_reply" value="{{ req.customer_reply }}" class="form-control form-control-sm">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold mb-1">Private Internal Manager Note</label>
+          <input type="text" name="internal_note" value="{{ req.internal_note }}" class="form-control form-control-sm" placeholder="Private manager/staff note">
+        </div>
+        <button type="submit" class="btn btn-sm btn-dark px-3">{{ t('admin.save_changes') }}</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="mgr-card p-5 text-center text-muted">No customer requests found.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

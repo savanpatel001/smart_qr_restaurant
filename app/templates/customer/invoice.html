@@ -1,0 +1,193 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}{{ t('invoice.page_title') }} — {{ order.order_code }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container" style="max-width: 780px;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+      <a href="{{ url_for('customer.track_order', code=order.order_code, token=order.tracking_token) }}" class="btn btn-outline-dark btn-sm rounded-1">
+        <i class="bi bi-arrow-left me-1"></i>{{ t('invoice.back_to_track') }}
+      </a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ pdf_url }}" class="btn btn-outline-danger btn-sm rounded-1">
+          <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF
+        </a>
+        <button type="button" id="shareReceiptBtn" class="btn btn-outline-primary btn-sm rounded-1"
+          data-share-title="{{ restaurant.restaurant_name }} Receipt {{ order.order_code }}"
+          data-share-text="Receipt {{ order.order_code }} - {{ format_currency(order.total_amount, restaurant.currency) }}"
+          data-share-url="{{ share_url }}">
+          <i class="bi bi-share me-1"></i>Share
+        </button>
+        {% if printer_enabled %}
+        <button type="button" class="btn btn-dark btn-sm rounded-1" onclick="document.getElementById('printableInvoice').classList.add('thermal-receipt'); window.print();">
+          <i class="bi bi-receipt me-1"></i>Thermal Print
+        </button>
+        {% endif %}
+        <button type="button" class="btn btn-brand btn-sm rounded-1" onclick="document.getElementById('printableInvoice').classList.remove('thermal-receipt'); window.print();">
+          <i class="bi bi-printer me-1"></i>{{ t('invoice.print_btn') }}
+        </button>
+      </div>
+    </div>
+
+    <div class="df-card p-4 p-md-5 bg-white" id="printableInvoice">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 border-bottom pb-4 mb-4">
+        <div>
+          <span class="badge rounded-1 px-2 py-1 mb-2 text-uppercase" style="background: var(--df-beige); color: var(--df-dark); font-size: 0.7rem;">
+            {{ t('invoice.tax_invoice') }}
+          </span>
+          <h2 class="h4 fw-bold font-display mb-1">{{ restaurant.restaurant_name }}</h2>
+          <div class="small text-muted">{{ restaurant.address }}</div>
+          <div class="small text-muted">{{ restaurant.phone }}</div>
+          {% if restaurant.upi_vpa %}
+            <div class="small text-muted">UPI ID: <span class="font-monospace">{{ restaurant.upi_vpa }}</span></div>
+          {% endif %}
+          {% if printer_note %}
+            <div class="small text-muted mt-1">{{ printer_note }}</div>
+          {% endif %}
+        </div>
+        <div class="text-md-end">
+          <div class="small text-muted">{{ t('invoice.invoice_no') }}</div>
+          <div class="fw-bold fs-5 font-monospace">{{ order.order_code }}</div>
+          <div class="small text-muted">{{ t('common.table') }}: <strong>{{ active_table }}</strong></div>
+          <div class="small text-muted">{{ order.created_at.strftime('%Y-%m-%d %I:%M %p') }}</div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4 small">
+        <div class="col-sm-6">
+          <div class="text-muted">{{ t('invoice.billed_to') }}</div>
+          <div class="fw-semibold">{{ order.customer_name }}</div>
+          {% if order.customer_phone %}
+            <div class="text-muted">{{ order.customer_phone }}</div>
+          {% endif %}
+        </div>
+        <div class="col-sm-6 text-sm-end">
+          <div class="text-muted">{{ t('invoice.payment_details') }}</div>
+          {% set p_status = payment.status if payment else 'Pending Counter' %}
+          <div>
+            <span class="badge {% if p_status == 'Paid' %}text-bg-success{% elif p_status in ['Failed', 'Cancelled'] %}text-bg-danger{% else %}text-bg-warning{% endif %}">
+              {{ t('payment_status.' + p_status) }}
+            </span>
+          </div>
+          {% if payment and payment.transaction_ref %}
+            <div class="text-muted mt-1">{{ t('invoice.txn_ref') }}: <span class="font-monospace">{{ payment.transaction_ref }}</span></div>
+          {% endif %}
+          {% if payment and payment.paid_at %}
+            <div class="text-muted">{{ t('invoice.paid_on') }}: {{ payment.paid_at.strftime('%Y-%m-%d %I:%M %p') }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if p_status != 'Paid' %}
+        <div class="alert alert-warning py-2 small d-flex align-items-center gap-2 mb-4">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+          <span>{{ t('invoice.unverified_warning') }}</span>
+        </div>
+      {% endif %}
+
+      <div class="table-responsive mb-4">
+        <table class="table table-sm align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>{{ t('invoice.col_item') }}</th>
+              <th class="text-center">{{ t('invoice.col_qty') }}</th>
+              <th class="text-end">{{ t('invoice.col_unit') }}</th>
+              <th class="text-end">{{ t('invoice.col_total') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in order.items %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ item.item_name }}</div>
+                  {% if item.notes %}
+                    <div class="small text-muted">{{ item.notes }}</div>
+                  {% endif %}
+                </td>
+                <td class="text-center">{{ item.quantity }}</td>
+                <td class="text-end font-mono-num">{{ format_currency(item.unit_price, restaurant.currency) }}</td>
+                <td class="text-end fw-semibold font-mono-num">{{ format_currency(item.line_total, restaurant.currency) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ms-auto" style="max-width: 300px;">
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="text-muted">{{ t('cart.subtotal') }}</span>
+          <span class="font-mono-num">{{ format_currency(order.subtotal, restaurant.currency) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="text-muted">{{ t('track.tax') }}</span>
+          <span class="font-mono-num">{{ format_currency(order.tax_amount, restaurant.currency) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span class="text-muted">{{ t('track.service_charge') }}</span>
+          <span class="font-mono-num">{{ format_currency(order.service_charge, restaurant.currency) }}</span>
+        </div>
+        <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2">
+          <span>{{ t('track.total') }}</span>
+          <span class="text-terracotta font-mono-num">{{ format_currency(order.total_amount, restaurant.currency) }}</span>
+        </div>
+        {% if payment %}
+        <div class="d-flex justify-content-between small mt-2">
+          <span class="text-muted">Paid Amount</span>
+          <span class="font-mono-num fw-semibold text-success">{{ format_currency(payment.effective_paid_amount, restaurant.currency) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small">
+          <span class="text-muted">Remaining Balance</span>
+          <span class="font-mono-num fw-semibold">{{ format_currency(payment.remaining_balance, restaurant.currency) }}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if payment and payment.splits %}
+      <div class="mt-4 pt-3 border-top">
+        <div class="small fw-bold text-uppercase text-muted mb-2">Payment Method Breakdown</div>
+        <div class="table-responsive">
+          <table class="table table-sm small mb-0">
+            <thead class="table-light"><tr><th>Method</th><th>Ref</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+              {% for sp in payment.splits %}
+              <tr>
+                <td>{{ sp.method_label or sp.method|upper }}{% if sp.upi_app %} ({{ sp.upi_app|upper }}){% endif %}</td>
+                <td class="font-mono-num text-muted">{{ sp.transaction_ref or '-' }}</td>
+                <td>{{ sp.status }}</td>
+                <td class="text-end font-mono-num fw-semibold">{{ format_currency(sp.amount, restaurant.currency) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="text-center text-muted small mt-5 pt-3 border-top">
+        {{ t('invoice.thank_you') }}
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+  @media print {
+    .thermal-receipt { max-width: 80mm !important; padding: 8px !important; font-size: 11px !important; box-shadow: none !important; }
+  }
+</style>
+<script>
+  document.getElementById("shareReceiptBtn")?.addEventListener("click", async function () {
+    const title = this.dataset.shareTitle;
+    const text = this.dataset.shareText;
+    const url = this.dataset.shareUrl;
+    if (navigator.share) {
+      try { await navigator.share({ title, text, url }); return; } catch (_) {}
+    }
+    try {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      this.textContent = "Copied Receipt Link!";
+    } catch (_) {
+      window.open(`https://wa.me/?text=${encodeURIComponent(text + " " + url)}`, "_blank", "noopener");
+    }
+  });
+</script>
+{% endblock %}

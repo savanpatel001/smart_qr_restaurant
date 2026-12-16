@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}403 — {{ t('common.app_name') }}{% endblock %}
+
+{% block layout %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center p-4" style="background: var(--df-cream);">
+  <div class="df-card p-5 text-center" style="max-width: 460px;">
+    <div class="fs-1 mb-2 text-danger"><i class="bi bi-shield-lock"></i></div>
+    <h2 class="fw-bold font-display mb-2">403</h2>
+    <p class="text-muted small mb-4">{{ message or t('errors.permission_denied') }}</p>
+    <div class="d-flex justify-content-center gap-2">
+      {% if session.get('staff_role') == 'kitchen' %}
+      <a href="{{ url_for('kitchen.dashboard') }}" class="btn btn-brand rounded-1 px-4">{{ t('nav.kitchen_panel') }}</a>
+      {% elif session.get('staff_role') == 'waiter' %}
+      <a href="{{ url_for('waiter.dashboard') }}" class="btn btn-brand rounded-1 px-4">{{ t('nav.waiter_desk') }}</a>
+      {% endif %}
+      <a href="{{ url_for('customer.home') }}" class="btn btn-outline-dark rounded-1 px-4">{{ t('nav.home') }}</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

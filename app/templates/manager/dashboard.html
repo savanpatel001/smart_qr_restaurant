@@ -1,0 +1,348 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.dashboard') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.dashboard') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2" id="mgrDashboardRoot" data-business-date="{{ daily_stats.business_date }}">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="badge bg-dark font-mono-num px-3 py-2" id="mgrBusinessDateBadge">
+      Business Date: {{ daily_stats.business_date }} ({{ daily_stats.timezone }})
+    </span>
+    <span class="small text-muted">Daily stats automatically reset at 00:00 IST. Historical DB records are never deleted.</span>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span id="mgrLiveStatusBadge" class="badge bg-warning text-dark">Live Sync: Connecting...</span>
+    <a href="{{ url_for('manager.history', period='today') }}" class="btn btn-sm btn-outline-dark">History &amp; Reports</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="mgr-card mgr-kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <div class="small text-muted fw-semibold">Today's Revenue</div>
+        <span class="mgr-kpi-icon is-gold"><i class="bi bi-currency-rupee"></i></span>
+      </div>
+      <div class="fs-4 fw-bold font-mono-num" id="kpiTodayRevenue">{{ daily_stats.today_revenue }}</div>
+      <div class="small text-muted">Paid Today: <span id="kpiPaymentsTodayAmount">{{ daily_stats.payments_today_amount }}</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="mgr-card mgr-kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <div class="small text-muted fw-semibold">Today's Orders</div>
+        <span class="mgr-kpi-icon"><i class="bi bi-receipt-cutoff"></i></span>
+      </div>
+      <div class="fs-4 fw-bold font-mono-num df-count-up" id="kpiTodayOrders" data-count-target="{{ daily_stats.today_orders }}">{{ daily_stats.today_orders }}</div>
+      <div class="small text-muted">
+        Completed: <strong id="kpiCompletedToday">{{ daily_stats.completed_today }}</strong> &middot;
+        Cancelled: <strong id="kpiCancelledToday">{{ daily_stats.cancelled_today }}</strong>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="mgr-card mgr-kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <div class="small text-muted fw-semibold">Pending Orders Today</div>
+        <span class="mgr-kpi-icon is-gold"><i class="bi bi-hourglass-split"></i></span>
+      </div>
+      <div class="fs-4 fw-bold font-mono-num text-warning-emphasis df-count-up" id="kpiPendingToday" data-count-target="{{ daily_stats.pending_today }}">{{ daily_stats.pending_today }}</div>
+      <div class="small text-muted">Pre-midnight active: <strong id="kpiCarryoverPending">{{ daily_stats.carryover_pending }}</strong></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="mgr-card mgr-kpi-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <div class="small text-muted fw-semibold">Today's Payments</div>
+        <span class="mgr-kpi-icon"><i class="bi bi-check2-circle"></i></span>
+      </div>
+      <div class="fs-4 fw-bold font-mono-num text-success df-count-up" id="kpiPaymentsToday" data-count-target="{{ daily_stats.payments_today }}">{{ daily_stats.payments_today }}</div>
+      <div class="small text-muted">Tables: <strong id="kpiOccupiedTables">{{ occupied_count }}/{{ tables|length }}</strong></div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="mgr-card p-3 h-100">
+      <div class="small text-muted fw-semibold">Today's Customer Requests</div>
+      <div class="fs-4 fw-bold font-mono-num df-count-up" id="kpiRequestsToday" data-count-target="{{ daily_stats.customer_requests_today }}">{{ daily_stats.customer_requests_today }}</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="mgr-card p-3 h-100">
+      <div class="small text-muted fw-semibold">Today's Waiter Calls</div>
+      <div class="fs-4 fw-bold font-mono-num df-count-up" id="kpiWaiterCallsToday" data-count-target="{{ daily_stats.waiter_calls_today }}">{{ daily_stats.waiter_calls_today }}</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="mgr-card p-3 h-100 border-start border-danger border-3">
+      <div class="small text-muted fw-semibold">Today's Complaints</div>
+      <div class="fs-4 fw-bold font-mono-num text-danger df-count-up" id="kpiComplaintsToday" data-count-target="{{ daily_stats.complaints_today }}">{{ daily_stats.complaints_today }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="mgr-card p-3 px-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+          <h6 class="fw-bold font-display fs-5 mb-0">Today's Hourly Sales Flow (IST)</h6>
+          <small class="text-muted">Live non-cancelled order value across today's dining windows</small>
+        </div>
+        <a href="{{ url_for('manager.history', tab='sales', period='today') }}" class="btn btn-sm btn-outline-dark">Detailed Reports</a>
+      </div>
+      <div class="chart-bar-wrap" id="mgrHourlySalesChart" style="height: 170px;">
+        {% for slot in hourly_sales %}
+        <div class="chart-bar-col" title="{{ slot.label }}: {{ slot.orders }} orders ({{ slot.revenue_display }})">
+          <div class="font-mono-num text-muted mb-1" style="font-size: 0.68rem;">{{ slot.orders }}</div>
+          <div class="df-chart-bar" style="height: {{ slot.height_pct }}%;"></div>
+          <div class="font-mono-num text-muted mt-1" style="font-size: 0.7rem;">{{ slot.label }}</div>
+        </div>
+        {% else %}
+        <div class="text-muted small py-4 w-100 text-center">Hourly breakdown updates automatically as today's orders arrive.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="mgr-card p-3 px-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold font-display fs-5 mb-0">Today's Category Share</h6>
+        <span class="badge badge-beige rounded-1">Live Sales</span>
+      </div>
+      {% for cat in (report.category_split or [])[:5] %}
+      <div class="mb-2">
+        <div class="d-flex justify-content-between small mb-1">
+          <span class="fw-semibold text-truncate me-2">{{ cat.name }}</span>
+          <span class="font-mono-num fw-semibold">{{ cat.amount }} ({{ cat.percent }}%)</span>
+        </div>
+        <div class="df-hbar-track">
+          <div class="df-hbar-fill" style="width: {{ cat.percent }}%;"></div>
+        </div>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No category sales recorded yet today. Sales bars populate automatically on new orders.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="mgr-card p-3 h-100 border-start border-warning border-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="small fw-bold text-uppercase text-muted"><i class="bi bi-fire me-1 text-warning-emphasis"></i>Kitchen Status (Today)</div>
+        <span class="badge bg-light text-dark border font-mono-num">{{ kitchen_status.active_accounts }}/{{ kitchen_status.total_accounts }} KDS Staff Active</span>
+      </div>
+      <div class="row g-2 small">
+        <div class="col-4">
+          <div class="border rounded-1 p-2 text-center">
+            <div class="text-muted">Pending</div>
+            <div class="fs-5 fw-bold font-mono-num text-warning-emphasis" id="kpiKitchenPendingToday">{{ kitchen_status.pending }}</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="border rounded-1 p-2 text-center">
+            <div class="text-muted">Preparing</div>
+            <div class="fs-5 fw-bold font-mono-num text-primary" id="kpiKitchenPreparingToday">{{ kitchen_status.preparing }}</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="border rounded-1 p-2 text-center">
+            <div class="text-muted">Ready</div>
+            <div class="fs-5 fw-bold font-mono-num text-success" id="kpiKitchenReadyToday">{{ kitchen_status.ready }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="mgr-card p-3 h-100 border-start border-info border-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="small fw-bold text-uppercase text-muted"><i class="bi bi-bell-fill me-1 text-info-emphasis"></i>Waiter &amp; Floor Status</div>
+        <span class="badge bg-light text-dark border font-mono-num">{{ waiter_status.active_accounts }}/{{ waiter_status.total_accounts }} Floor Staff Active</span>
+      </div>
+      <div class="row g-2 small">
+        <div class="col-4">
+          <div class="border rounded-1 p-2 text-center">
+            <div class="text-muted">Open Calls</div>
+            <div class="fs-5 fw-bold font-mono-num text-danger" id="kpiWaiterOpenCalls">{{ waiter_status.open_calls }}</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="border rounded-1 p-2 text-center">
+            <div class="text-muted">Open Bills</div>
+            <div class="fs-5 fw-bold font-mono-num text-warning-emphasis" id="kpiWaiterOpenBills">{{ waiter_status.open_bills }}</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="border rounded-1 p-2 text-center">
+            <div class="text-muted">Tables Busy</div>
+            <div class="fs-5 fw-bold font-mono-num" id="kpiWaiterOccupiedTables">{{ occupied_count }}/{{ tables|length }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mgr-card p-3 px-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h6 class="fw-bold mb-0"><i class="bi bi-people-fill text-teal me-2"></i>Staff &amp; Access Management</h6>
+      <small class="text-muted">Centralized account creation, password resets, status control, and role permissions.</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('manager.staff') }}#addStaffPanel" class="btn btn-sm btn-dark"><i class="bi bi-person-plus-fill me-1"></i>Add Staff</a>
+      <a href="{{ url_for('manager.staff') }}" class="btn btn-sm btn-outline-dark">Edit Account / Reset Password</a>
+      <a href="{{ url_for('manager.staff') }}#loginHistorySection" class="btn btn-sm btn-outline-secondary">View Login History</a>
+      <a href="{{ url_for('manager.access_control') }}" class="btn btn-sm btn-outline-primary">Manage Permissions</a>
+    </div>
+  </div>
+  <div class="row g-2 small">
+    <div class="col-6 col-md">
+      <div class="border rounded-1 p-2">
+        <div class="text-muted">Total Staff</div>
+        <div class="fs-5 fw-bold font-mono-num">{{ staff_kpis.total }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md">
+      <div class="border rounded-1 p-2 border-start border-success border-3">
+        <div class="text-muted">Active Accounts</div>
+        <div class="fs-5 fw-bold text-success font-mono-num">{{ staff_kpis.active }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md">
+      <div class="border rounded-1 p-2 border-start border-secondary border-3">
+        <div class="text-muted">Inactive Accounts</div>
+        <div class="fs-5 fw-bold text-secondary font-mono-num">{{ staff_kpis.inactive }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md">
+      <div class="border rounded-1 p-2 border-start border-warning border-3">
+        <div class="text-muted">Kitchen Accounts</div>
+        <div class="fs-5 fw-bold text-warning-emphasis font-mono-num">{{ staff_kpis.kitchen }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md">
+      <div class="border rounded-1 p-2 border-start border-info border-3">
+        <div class="text-muted">Waiter Accounts</div>
+        <div class="fs-5 fw-bold text-info-emphasis font-mono-num">{{ staff_kpis.waiter }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="mgr-card overflow-hidden mb-4">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0">Today's {{ t('manager.orders') }} &middot; Latest 8</h6>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('manager.history', tab='orders') }}" class="btn btn-sm btn-outline-secondary">Order History</a>
+          <a href="{{ url_for('manager.orders') }}" class="btn btn-sm btn-outline-dark">{{ t('common.view') }}</a>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>{{ t('admin.order_id') }}</th>
+              <th>{{ t('common.table') }}</th>
+              <th>{{ t('admin.guest') }}</th>
+              <th>{{ t('admin.status') }}</th>
+              <th>{{ t('admin.payment') }}</th>
+              <th class="text-end">{{ t('track.total') }}</th>
+              <th class="text-end">Timeline</th>
+            </tr>
+          </thead>
+          <tbody id="mgrDashboardOrdersBody">
+            {% for order in orders %}
+            <tr>
+              <td class="fw-bold font-mono-num">{{ order.order_code }}</td>
+              <td><span class="badge bg-light text-dark border">{{ order.table.table_number }}</span></td>
+              <td>{{ order.customer_name }}</td>
+              <td><span class="badge bg-secondary-subtle text-dark">{{ t('status.' + order.status) }}</span></td>
+              <td>{{ order.payment.status if order.payment else 'Unpaid' }}</td>
+              <td class="text-end fw-semibold font-mono-num">{{ format_currency(order.total_amount, restaurant.currency) }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('manager.order_timeline', order_code=order.order_code) }}" class="btn btn-xs btn-outline-dark py-0 px-2" style="font-size: 0.72rem;">Timeline</a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-4">No orders recorded today yet. Historical orders are in History &amp; Reports.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mgr-card p-3 px-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Today's Active Requests &amp; Complaints</h6>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('manager.history', tab='requests') }}" class="small text-decoration-none">History</a>
+          <a href="{{ url_for('manager.customer_requests') }}" class="small text-decoration-none">{{ t('common.view') }} &rarr;</a>
+        </div>
+      </div>
+      <div id="mgrDashboardRequestsBody">
+      {% for req in customer_requests %}
+      <div class="border rounded-1 p-2 px-3 mb-2 d-flex justify-content-between align-items-center gap-2">
+        <div class="min-w-0">
+          <div class="small fw-bold text-truncate">{{ req.request_code }} &middot; {{ req.subject }}</div>
+          <div class="text-muted" style="font-size: 0.75rem;">{{ req.customer_name }} &middot; {{ req.priority }} &middot; {{ req.status }}</div>
+        </div>
+        <a href="{{ url_for('manager.customer_requests', q=req.request_code) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0">{{ t('common.actions') }}</a>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No active customer requests or complaints today.</p>
+      {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="mgr-card p-3 px-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Today's {{ t('manager.notifications') }}</h6>
+        <a href="{{ url_for('manager.notifications') }}" class="small text-decoration-none">{{ t('common.view') }} &rarr;</a>
+      </div>
+      <div id="mgrDashboardNotificationsBody">
+      {% for n in notifications %}
+      <div class="border-start border-3 ps-3 py-1 mb-3 {% if n.priority == 'critical' %}border-danger{% elif n.priority == 'high' %}border-warning{% else %}border-success{% endif %}">
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <strong class="small">{{ n.title }}</strong>
+          <span class="badge bg-light text-dark border font-mono-num" style="font-size: 0.68rem;">{{ n.event_type }}</span>
+        </div>
+        {% if n.message %}<div class="text-muted small">{{ n.message }}</div>{% endif %}
+        <div class="text-muted" style="font-size: 0.72rem;">{{ n.notification_uid }} &middot; {{ format_date(n.created_at) }}</div>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No notifications recorded today yet.</p>
+      {% endfor %}
+      </div>
+    </div>
+
+    <div class="mgr-card p-3 px-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">{{ t('admin.floor_status') }}</h6>
+        <a href="{{ url_for('manager.tables') }}" class="small text-decoration-none">{{ t('manager.tables') }} &rarr;</a>
+      </div>
+      <div class="row g-2">
+        {% for tbl in tables %}
+        <div class="col-6">
+          <div class="border rounded-1 p-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong class="small font-mono-num">{{ tbl.table_number }}</strong>
+              <span class="badge {% if tbl.status == 'Available' %}bg-success-subtle text-success{% elif tbl.status == 'Occupied' %}bg-warning-subtle text-warning-emphasis{% else %}bg-secondary-subtle text-dark{% endif %}" style="font-size: 0.7rem;">
+                {{ t('table_status.' + tbl.status) }}
+              </span>
+            </div>
+            <div class="text-muted" style="font-size: 0.72rem;">{{ tbl.zone }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

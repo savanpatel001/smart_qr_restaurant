@@ -1,0 +1,37 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.audit_logs') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.audit_logs') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4">
+  <form method="GET" class="d-flex flex-wrap gap-2">
+    <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" style="width: 240px;" placeholder="Search actor, action, target...">
+    <input type="text" name="action" value="{{ filters.action }}" class="form-control form-control-sm" style="width: 200px;" placeholder="Exact action code...">
+    <button type="submit" class="btn btn-sm btn-dark">Filter</button>
+  </form>
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small">
+      <thead class="table-light">
+        <tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th></tr>
+      </thead>
+      <tbody>
+        {% for row in logs %}
+        <tr>
+          <td class="text-muted text-nowrap">{{ format_date(row.created_at) }}</td>
+          <td><strong>{{ row.actor_username }}</strong> <small class="text-muted">({{ row.actor_role }})</small></td>
+          <td class="font-mono-num fw-semibold">{{ row.action }}</td>
+          <td class="font-mono-num">{{ row.target_type }}:{{ row.target_id }}</td>
+          <td class="text-muted text-break" style="max-width: 300px;">{{ row.details_json }}</td>
+          <td class="font-mono-num text-muted">{{ row.ip_address or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No audit entries found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.system_health') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.system_health') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="mgr-card p-4 h-100">
+      <small class="text-muted">Database Engine ({{ health.db_dialect }})</small>
+      <div class="fs-4 fw-bold mt-1 {% if health.db_ok %}text-success{% else %}text-danger{% endif %}">
+        {{ 'Healthy' if health.db_ok else 'Unavailable' }}
+      </div>
+      <div class="small text-muted font-mono-num">Ping latency: {{ health.db_latency_ms }} ms</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="mgr-card p-4 h-100">
+      <small class="text-muted">Storage &amp; Backups</small>
+      <div class="small mt-2">QR PNG assets: <strong class="font-mono-num">{{ health.qr_png_count }}</strong> ({{ 'OK' if health.qr_dir_exists else 'Missing' }})</div>
+      <div class="small">Upload directory: <strong>{{ 'Ready' if health.upload_dir_exists else 'Missing' }}</strong></div>
+      <div class="small text-truncate">Latest backup: <strong class="font-mono-num">{{ health.latest_backup }}</strong></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="mgr-card p-4 h-100">
+      <small class="text-muted">Operational &amp; Security Alerts</small>
+      <div class="small mt-2">Delayed active orders: <strong class="font-mono-num">{{ health.delayed_orders }}</strong></div>
+      <div class="small">Failed payments: <strong class="font-mono-num">{{ health.failed_payments }}</strong></div>
+      <div class="small">Open system errors: <strong class="font-mono-num">{{ health.open_system_errors }}</strong></div>
+      <div class="small">Failed logins (24h): <strong class="font-mono-num">{{ health.failed_logins_24h }}</strong></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

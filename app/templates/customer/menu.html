@@ -1,0 +1,175 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}{{ t('menu.title_suffix') }} — {{ restaurant.restaurant_name }}{% endblock %}
+
+{% block content %}
+<section class="bg-white border-bottom py-4" style="border-color: var(--df-beige) !important;">
+  <div class="container">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-7">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <span class="badge rounded-1 px-3 py-2 text-white" style="background-color: var(--df-charcoal);">
+            <i class="bi bi-qr-code me-1"></i>{{ t('common.table') }} <span data-active-table>{{ active_table }}</span>
+          </span>
+          <span class="badge badge-olive rounded-1 px-3 py-2">
+            <i class="bi bi-clock me-1"></i>{{ t('menu.kitchen_open') }}
+          </span>
+        </div>
+        <h1 class="h1 font-display mb-1">{{ restaurant.restaurant_name }} &mdash; {{ t('menu.title_suffix') }}</h1>
+        <p class="text-muted small mb-0">{{ restaurant.tagline }}</p>
+      </div>
+      <div class="col-lg-5">
+        <div class="d-flex flex-wrap justify-content-lg-end gap-2">
+          <a href="{{ url_for('customer.track_order') }}" class="btn btn-outline-brand">
+            <i class="bi bi-broadcast me-1"></i>{{ t('nav.track_order') }}
+          </a>
+          <button type="button" class="btn btn-soft-brand" data-bs-toggle="modal" data-bs-target="#requestBillModal">
+            <i class="bi bi-receipt me-1"></i>{{ t('nav.request_bill') }}
+          </button>
+          <button type="button" class="btn btn-soft-brand" data-bs-toggle="modal" data-bs-target="#callWaiterModal">
+            <i class="bi bi-bell me-1"></i>{{ t('nav.call_waiter') }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 align-items-center mt-3 pt-3 border-top" style="border-color: var(--df-beige) !important;">
+      <div class="col-md-5">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0" style="border-color: var(--df-beige);"><i class="bi bi-search text-muted"></i></span>
+          <input type="search" id="menuSearchInput" class="form-control border-start-0" placeholder="{{ t('menu.search_placeholder') }}">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="form-check form-switch d-flex align-items-center gap-2 mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="vegOnlySwitch">
+          <label class="form-check-label small fw-semibold" for="vegOnlySwitch">
+            <span class="veg-dot align-middle me-1"></span>{{ t('menu.veg_only') }}
+          </label>
+        </div>
+      </div>
+      <div class="col-md-4 text-md-end small text-muted" id="menuVisibleCount">
+        {{ t('menu.dishes_available', count=menu_items|length) }}
+      </div>
+    </div>
+
+    <div class="d-flex flex-nowrap gap-2 overflow-auto pt-3 pb-1">
+      <button type="button" class="pill-category active" data-category-filter="all">{{ t('menu.all_dishes') }}</button>
+      {% for cat in categories %}
+      <button type="button" class="pill-category" data-category-filter="{{ cat.id }}">
+        <i class="bi {{ cat.icon }} me-1"></i>{{ cat.localized_name(current_lang) }}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="py-4">
+  <div class="container">
+    <div class="row g-4" id="menuItemsGrid">
+      {% for item in menu_items %}
+      {% set dish_name = item.localized_name(current_lang) %}
+      {% set dish_short = item.localized_short_desc(current_lang) %}
+      <div class="col-sm-6 col-lg-4 col-xl-3"
+           data-menu-card
+           data-category="{{ item.category_id }}"
+           data-name="{{ dish_name }} {{ item.name }}"
+           data-desc="{{ dish_short }} {{ item.short_desc }}"
+           data-veg="{{ 'true' if item.is_veg else 'false' }}">
+        <div class="food-card {% if not item.is_available %}opacity-75{% endif %}">
+          <a href="{{ url_for('customer.food_details', item_id=item.id) }}" class="food-card-media d-block">
+            <img src="{{ url_for('static', filename=item.image_path) }}" alt="{{ dish_name }}">
+            <div class="food-card-badges">
+              <span class="{% if item.is_veg %}veg-dot{% else %}nonveg-dot{% endif %}"></span>
+              {% if not item.is_available %}
+              <span class="badge bg-danger rounded-1 px-2 py-1">{{ t('common.sold_out') }}</span>
+              {% elif item.is_bestseller %}
+              <span class="badge rounded-1 px-2 py-1 text-dark" style="background: rgba(255,255,255,0.95); border: 1px solid var(--df-gold);">
+                <i class="bi bi-star-fill me-1" style="color: var(--df-gold); font-size: 0.65rem;"></i>{{ t('common.popular') }}
+              </span>
+              {% endif %}
+            </div>
+          </a>
+
+          <div class="p-3 d-flex flex-column flex-grow-1">
+            <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+              <span class="text-truncate">{{ item.category.localized_name(current_lang) }}</span>
+              <span class="flex-shrink-0"><i class="bi bi-clock me-1"></i>{{ item.prep_time }}</span>
+            </div>
+
+            <h6 class="fw-bold mb-1">
+              <a href="{{ url_for('customer.food_details', item_id=item.id) }}" class="text-decoration-none text-dark">{{ dish_name }}</a>
+            </h6>
+            <p class="text-muted small mb-3 flex-grow-1">{{ dish_short }}</p>
+
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: var(--df-beige) !important;">
+              <div>
+                <div class="fw-bold fs-6 font-mono-num">{{ format_currency(item.price, restaurant.currency) }}</div>
+                {% if item.calories %}
+                <div class="small text-muted" style="font-size: 0.74rem;">{{ item.calories }}</div>
+                {% endif %}
+              </div>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('customer.food_details', item_id=item.id) }}" class="btn btn-soft-brand btn-sm">
+                  {{ t('menu.customize') }}
+                </a>
+                {% if item.is_available %}
+                <button type="button"
+                        class="btn btn-brand btn-sm"
+                        data-add-to-cart
+                        data-id="{{ item.id }}"
+                        data-name="{{ dish_name }}">
+                  <i class="bi bi-plus-lg"></i> {{ t('home.add_btn') }}
+                </button>
+                {% else %}
+                <button type="button" class="btn btn-secondary btn-sm" disabled>{{ t('common.unavailable') }}</button>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div id="menuEmptyState" class="text-center py-5 d-none">
+      <div class="fs-1 text-muted mb-2"><i class="bi bi-search"></i></div>
+      <h5 class="fw-bold">{{ t('menu.empty_title') }}</h5>
+      <p class="text-muted small">{{ t('menu.empty_desc') }}</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block modals %}
+{% if request.args.get('welcome') == '1' %}
+<!-- QR Scan Language Welcome Selector Modal -->
+<div class="modal fade" id="qrLanguageWelcomeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-sm p-2">
+      <div class="modal-header border-bottom" style="border-color: var(--df-beige) !important;">
+        <h5 class="modal-title fw-bold font-display fs-4">
+          <i class="bi bi-translate me-2" style="color: var(--df-olive);"></i>{{ t('common.qr_welcome_title', restaurant=restaurant.restaurant_name) }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('common.close') }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-3">{{ t('common.qr_welcome_subtitle', table=active_table) }}</p>
+        <div class="d-grid gap-2">
+          {% for opt in supported_languages %}
+          <a href="{{ url_for('customer.set_language', lang=opt.code, next=url_for('customer.menu')) }}"
+             data-set-lang="{{ opt.code }}"
+             class="btn {% if opt.code == current_lang %}btn-brand{% else %}btn-soft-brand{% endif %} btn-lg d-flex justify-content-between align-items-center">
+            <span class="fw-bold">{{ opt.native_name }}</span>
+            <span class="badge bg-white text-dark border rounded-1">{{ opt.short_label }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="modal-footer border-top" style="border-color: var(--df-beige) !important;">
+        <button type="button" class="btn btn-soft-brand w-100" data-bs-dismiss="modal">{{ t('common.continue_btn') }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

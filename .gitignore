@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db
+*.bak
+*.log
+.pytest_cache/
+backups/
+app/static/qrcodes/*.png
+app/static/uploads/menu/*
+!app/static/uploads/menu/.gitkeep
+!app/static/qrcodes/.gitkeep

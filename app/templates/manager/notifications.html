@@ -1,0 +1,93 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.notifications') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.notifications') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+    <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" style="width: 210px;" placeholder="{{ t('common.search') }}...">
+    <select name="event_type" class="form-select form-select-sm" style="width: 170px;">
+      <option value="">All Events</option>
+      {% for ev in ['new_order','waiter_call','bill_request','customer_complaint','customer_feedback','order_cancelled','delayed_order','payment_failure','payment_confirmed','low_inventory','staff_change','system_error'] %}
+      <option value="{{ ev }}" {% if filters.event_type == ev %}selected{% endif %}>{{ ev }}</option>
+      {% endfor %}
+    </select>
+    <select name="priority" class="form-select form-select-sm" style="width: 130px;">
+      <option value="">All Priority</option>
+      {% for pr in ['low','normal','high','critical'] %}
+      <option value="{{ pr }}" {% if filters.priority == pr %}selected{% endif %}>{{ pr|title }}</option>
+      {% endfor %}
+    </select>
+    <select name="read" class="form-select form-select-sm" style="width: 120px;">
+      <option value="">All</option>
+      <option value="unread" {% if filters.read == 'unread' %}selected{% endif %}>Unread</option>
+      <option value="read" {% if filters.read == 'read' %}selected{% endif %}>Read</option>
+    </select>
+    <button type="submit" class="btn btn-sm btn-dark">Filter</button>
+  </form>
+
+  <form method="POST" action="{{ url_for('manager.api_notifications_read_all') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">{{ t('manager.mark_all_read') }}</button>
+  </form>
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th>
+          <th>Event</th>
+          <th>Details</th>
+          <th>Ref</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Time</th>
+          <th class="text-end">{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for n in items %}
+        <tr class="{% if not n.is_read %}table-warning{% endif %}">
+          <td class="font-mono-num fw-bold">{{ n.notification_uid }}</td>
+          <td><span class="badge bg-dark-subtle text-dark">{{ n.event_type }}</span></td>
+          <td>
+            <div class="fw-semibold">{{ n.title }}</div>
+            {% if n.message %}<div class="text-muted">{{ n.message }}</div>{% endif %}
+          </td>
+          <td class="font-mono-num">
+            {% if n.table %}{{ n.table.table_number }}{% endif %}
+            {% if n.order %}<br>{{ n.order.order_code }}{% endif %}
+          </td>
+          <td><span class="badge {% if n.priority == 'critical' %}bg-danger{% elif n.priority == 'high' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ n.priority }}</span></td>
+          <td>
+            <div>{{ n.resolution_status }}</div>
+            {% if n.assigned_staff %}<small class="text-muted">{{ n.assigned_staff.full_name }}</small>{% endif %}
+          </td>
+          <td class="text-nowrap text-muted">{{ format_date(n.created_at) }}</td>
+          <td class="text-end">
+            {% if n.resolution_status != 'Resolved' %}
+            <form method="POST" action="{{ url_for('manager.api_notification_resolve', notif_id=n.id) }}" class="d-inline-flex gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="assigned_staff_id" class="form-select form-select-sm" style="width: 120px;">
+                <option value="">Assign...</option>
+                {% for s in staff_list %}
+                <option value="{{ s.id }}" {% if n.assigned_staff_id == s.id %}selected{% endif %}>{{ s.full_name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-success">Resolve</button>
+            </form>
+            {% else %}
+            <span class="text-success small fw-semibold">Resolved</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No notifications match the current filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

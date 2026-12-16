@@ -1,0 +1,377 @@
+{% extends "customer/base_customer.html" %}
+{% block title %}{{ t('nav.track_order') }} — {{ restaurant.restaurant_name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    {% if access_denied %}
+    <div class="df-card p-5 text-center">
+      <div class="fs-1 text-danger mb-2"><i class="bi bi-shield-lock"></i></div>
+      <h4 class="fw-bold">{{ t('errors.order_access_denied') }}</h4>
+      <p class="text-muted mb-4">{{ t('track.no_orders_desc') }}</p>
+      <a href="{{ url_for('customer.menu') }}" class="btn btn-brand px-4">{{ t('home.open_menu_btn') }}</a>
+    </div>
+    {% elif not current_order %}
+    <div class="df-card p-5 text-center">
+      <div class="fs-1 text-muted mb-2"><i class="bi bi-receipt"></i></div>
+      <h4 class="fw-bold">{{ t('track.no_orders_title') }}</h4>
+      <p class="text-muted mb-4">{{ t('track.no_orders_desc') }}</p>
+      <a href="{{ url_for('customer.menu') }}" class="btn btn-brand px-4">{{ t('home.open_menu_btn') }}</a>
+    </div>
+    {% else %}
+
+    {% if orders|length > 1 %}
+    <div class="df-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="small text-muted">
+        <i class="bi bi-clock-history me-1 text-primary"></i><strong>{{ t('track.recent_orders') }}</strong>
+      </div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for o in orders %}
+        <a href="{{ url_for('customer.track_order', code=o.order_code, token=o.tracking_token) }}"
+           class="btn btn-sm rounded-1 px-3 {% if o.order_code == current_order.order_code %}btn-dark{% else %}btn-outline-secondary{% endif %}">
+          {{ o.order_code }} ({{ t('status.' + o.status) }})
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="df-card p-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+            <div>
+              <div class="small text-muted text-uppercase fw-bold">{{ t('track.live_status_eyebrow') }}</div>
+              <h1 class="h3 fw-bold font-display mb-1">
+                {{ t('track.order_heading') }} <span class="font-mono-num">{{ current_order.order_code }}</span>
+              </h1>
+              <div class="small text-muted">
+                {{ t('common.table') }} <strong>{{ current_order.table.table_number }}</strong> &middot; {{ t('track.guest_label') }}: {{ current_order.customer_name }} &middot; {{ format_date(current_order.created_at) }}
+              </div>
+            </div>
+            <span id="liveOrderStatusBadge" class="badge rounded-1 px-3 py-2 fs-6
+              {% if current_order.status == 'Pending' %}bg-warning text-dark
+              {% elif current_order.status == 'Preparing' %}bg-info text-dark
+              {% elif current_order.status == 'Ready' %}bg-success
+              {% else %}bg-secondary{% endif %}">
+              {{ t('status.' + current_order.status) }}
+            </span>
+          </div>
+
+          {% set stage_order = ['Pending', 'Preparing', 'Ready', 'Completed'] %}
+          {% set current_idx = stage_order.index(current_order.status) if current_order.status in stage_order else 0 %}
+          <div id="liveOrderStepper" data-order-code="{{ current_order.order_code }}" data-tracking-token="{{ current_order.tracking_token }}" data-current-status="{{ current_order.status }}" class="order-stepper mb-4">
+            {% set steps_meta = [
+              ('Pending', 'bi-receipt', t('track.step_pending_title'), t('track.step_pending_sub')),
+              ('Preparing', 'bi-fire', t('track.step_preparing_title'), t('track.step_preparing_sub')),
+              ('Ready', 'bi-bell-fill', t('track.step_ready_title'), t('track.step_ready_sub')),
+              ('Completed', 'bi-check2-circle', t('track.step_completed_title'), t('track.step_completed_sub'))
+            ] %}
+            {% for key, icon, label, sub in steps_meta %}
+            {% set idx = loop.index0 %}
+            <div class="step-node {% if idx < current_idx %}completed{% elif idx == current_idx %}active{% endif %}" data-step-stage="{{ key }}">
+              <div class="step-icon"><i class="bi {{ icon }}"></i></div>
+              <div class="fw-bold small">{{ label }}</div>
+              <div class="text-muted" style="font-size: 0.74rem;">{{ sub }}</div>
+            </div>
+            {% endfor %}
+          </div>
+
+          {% if current_order.notes %}
+          <div class="alert alert-light border rounded-1 mb-0 small" style="background: var(--df-cream);">
+            <i class="bi bi-chat-left-text me-2" style="color: var(--df-primary);"></i><strong>{{ t('track.kitchen_note') }}</strong> {{ current_order.notes }}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="df-card p-4">
+          <h5 class="fw-bold mb-3">{{ t('track.ordered_items') }}</h5>
+          <div class="table-responsive">
+            <table class="table table-clean mb-0">
+              <thead>
+                <tr>
+                  <th>{{ t('track.dish') }}</th>
+                  <th class="text-center">{{ t('track.qty') }}</th>
+                  <th class="text-end">{{ t('track.unit_price') }}</th>
+                  <th class="text-end">{{ t('track.line_total') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for line in current_order.items %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ line.food_item.localized_name(current_lang) if line.food_item else line.item_name_snapshot }}</div>
+                    {% if line.addons_text %}<div class="small text-muted">{{ line.addons_text }}</div>{% endif %}
+                    {% if line.special_note %}<div class="small text-warning-emphasis">{{ t('common.note') }}: {{ line.special_note }}</div>{% endif %}
+                  </td>
+                  <td class="text-center font-mono-num">{{ line.quantity }}</td>
+                  <td class="text-end font-mono-num">{{ format_currency(line.unit_price_snapshot, restaurant.currency) }}</td>
+                  <td class="text-end fw-bold font-mono-num">{{ format_currency(line.line_total, restaurant.currency) }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="df-card p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">{{ t('track.itemized_bill') }}</h5>
+            {% set pay_status = current_order.payment.status if current_order.payment else 'Unpaid' %}
+            <span id="orderPaymentBadge" class="badge rounded-1
+              {% if pay_status == 'Paid' %}bg-success-subtle text-success border border-success-subtle
+              {% elif pay_status in ['Failed', 'Cancelled', 'Expired'] %}bg-danger-subtle text-danger border border-danger-subtle
+              {% elif 'Pending' in pay_status %}bg-warning-subtle text-warning-emphasis border border-warning-subtle
+              {% else %}bg-light text-dark border{% endif %}">
+              {{ t('payment_status.' + pay_status) }}
+            </span>
+          </div>
+
+          <div class="small border-top pt-3 mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{{ t('cart.subtotal') }}</span>
+              <span class="font-mono-num">{{ format_currency(current_order.subtotal, restaurant.currency) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{{ t('track.tax') }}</span>
+              <span class="font-mono-num">{{ format_currency(current_order.tax_amount, restaurant.currency) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">{{ t('track.service_charge') }}</span>
+              <span class="font-mono-num">{{ format_currency(current_order.service_charge, restaurant.currency) }}</span>
+            </div>
+            <div class="d-flex justify-content-between fs-4 fw-bold border-top pt-2">
+              <span>{{ t('track.total') }}</span>
+              <span class="font-mono-num">{{ format_currency(current_order.total_amount, restaurant.currency) }}</span>
+            </div>
+            {% if current_order.payment and current_order.payment.status == 'Partially Paid' %}
+            <div class="d-flex justify-content-between small mt-2 text-success fw-semibold">
+              <span>Paid So Far</span>
+              <span class="font-mono-num">{{ format_currency(current_order.payment.effective_paid_amount, restaurant.currency) }}</span>
+            </div>
+            <div class="d-flex justify-content-between small text-danger fw-bold">
+              <span>Remaining Balance</span>
+              <span class="font-mono-num">{{ format_currency(current_order.payment.remaining_balance, restaurant.currency) }}</span>
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="d-grid gap-2">
+            {% set payable_now = current_order.payment.remaining_balance if current_order.payment else current_order.total_amount %}
+            {% if restaurant.upi_enabled and current_order.status != 'Cancelled' and pay_status != 'Paid' and payable_now > 0 %}
+            <button type="button" id="openUpiPayModalBtn" class="btn btn-success rounded-1 fw-semibold"
+              data-upi-order-code="{{ current_order.order_code }}"
+              data-upi-token="{{ current_order.tracking_token }}"
+              data-upi-amount="{{ format_currency(payable_now, restaurant.currency) }}">
+              <i class="bi bi-qr-code-scan me-1"></i>
+              {% if pay_status == 'Partially Paid' %}Pay Balance via UPI ({{ format_currency(payable_now, restaurant.currency) }}){% elif pay_status in ['Failed', 'Cancelled', 'Expired'] %}{{ t('track.retry_upi') }}{% else %}{{ t('track.pay_now_upi') }}{% endif %}
+            </button>
+            {% endif %}
+            <a id="viewInvoiceBtn"
+              href="{{ url_for('customer.order_invoice', order_code=current_order.order_code, token=current_order.tracking_token) }}"
+              class="btn btn-outline-success rounded-1 {% if pay_status != 'Paid' %}d-none{% endif %}">
+              <i class="bi bi-file-earmark-check me-1"></i>{{ t('track.view_invoice') }}
+            </a>
+            <button type="button" class="btn btn-brand rounded-1" data-bs-toggle="modal" data-bs-target="#requestBillModal" data-bill-order-code="{{ current_order.order_code }}" data-bill-tracking-token="{{ current_order.tracking_token }}">
+              <i class="bi bi-receipt me-1"></i>{{ t('nav.request_bill') }}
+            </button>
+            <button type="button" class="btn btn-soft-brand rounded-1" data-bs-toggle="modal" data-bs-target="#callWaiterModal">
+              <i class="bi bi-bell me-1"></i>{{ t('nav.call_waiter') }}
+            </button>
+            <button type="button" class="btn btn-soft-brand rounded-1" data-bs-toggle="modal" data-bs-target="#customerRequestModal">
+              <i class="bi bi-chat-square-text me-1"></i>{{ t('nav.feedback_request') }}
+            </button>
+            <a href="{{ url_for('customer.menu') }}" class="btn btn-outline-dark rounded-1">
+              <i class="bi bi-plus-circle me-1"></i>{{ t('track.order_another') }}
+            </a>
+          </div>
+        </div>
+
+        <div class="df-card p-4">
+          <h6 class="fw-bold mb-2"><i class="bi bi-star me-1" style="color: var(--df-primary);"></i>{{ t('track.rate_experience') }}</h6>
+          {% if current_order.review %}
+            <div class="p-3 rounded-1 border" style="background: var(--df-cream);">
+              <div class="fw-bold mb-1" style="color: var(--df-primary);">
+                {% for _ in range(current_order.review.rating) %}<i class="bi bi-star-fill me-1"></i>{% endfor %}{% for _ in range(5 - current_order.review.rating) %}<i class="bi bi-star me-1 text-muted"></i>{% endfor %}
+              </div>
+              <p class="small text-muted mb-0">{{ current_order.review.comment or t('track.thank_you_review') }}</p>
+            </div>
+          {% else %}
+            <form id="orderReviewForm" data-order-code="{{ current_order.order_code }}" data-tracking-token="{{ current_order.tracking_token }}">
+              <div class="mb-2">
+                <select name="rating" id="reviewRatingInput" class="form-select form-select-sm rounded-1">
+                  <option value="5">{{ t('track.rating_5') }}</option>
+                  <option value="4">{{ t('track.rating_4') }}</option>
+                  <option value="3">{{ t('track.rating_3') }}</option>
+                  <option value="2">{{ t('track.rating_2') }}</option>
+                  <option value="1">{{ t('track.rating_1') }}</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <textarea id="reviewCommentInput" class="form-control form-control-sm rounded-1" rows="2" placeholder="{{ t('track.review_placeholder') }}"></textarea>
+              </div>
+              <button type="submit" class="btn btn-dark btn-sm w-100 rounded-1">{{ t('track.submit_review') }}</button>
+              <div id="reviewResultMsg" class="small mt-2 d-none"></div>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if owned_requests %}
+    <div class="df-card p-4 mt-4">
+      <h5 class="fw-bold font-display mb-3"><i class="bi bi-chat-square-text me-2" style="color: var(--df-olive);"></i>{{ t('requests.my_requests_title') }}</h5>
+      <div class="row g-3">
+        {% for req in owned_requests %}
+        <div class="col-md-6">
+          <div class="border rounded-1 p-3 h-100" style="background: var(--df-cream);">
+            <div class="d-flex justify-content-between align-items-center small mb-1">
+              <strong class="font-mono-num">{{ req.request_code }}</strong>
+              <span class="badge bg-dark">{{ req.status }}</span>
+            </div>
+            <div class="fw-semibold small">{{ req.subject }}</div>
+            <div class="text-muted small mt-1">{{ req.message }}</div>
+            {% if req.customer_reply %}
+            <div class="mt-2 pt-2 border-top small">
+              <strong>{{ t('requests.manager_reply') }}:</strong> {{ req.customer_reply }}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block modals %}
+    {% if current_order and restaurant.upi_enabled %}
+    <div class="modal fade" id="upiPayModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-2 shadow-lg">
+          <div class="modal-header border-0 pb-0">
+            <div>
+              <h5 class="modal-title fw-bold"><i class="bi bi-shield-lock-fill text-success me-2"></i>{{ t('upi.modal_title') }}</h5>
+              <div class="small text-muted">{{ current_order.order_code }} &middot; {{ t('common.table') }} {{ current_order.table.table_number }}</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body pt-3">
+            <div class="p-3 rounded-1 mb-3 d-flex justify-content-between align-items-center" style="background: var(--df-cream); border: 1px solid rgba(0,0,0,0.08);">
+              <div>
+                <div class="small text-muted">{{ t('upi.payable_amount') }}</div>
+                <div id="upiAmountDisplay" class="fs-4 fw-bold font-mono-num" style="color: var(--df-primary);">{{ format_currency(current_order.total_amount, restaurant.currency) }}</div>
+              </div>
+              <div class="text-end small">
+                <div class="text-muted">{{ t('upi.txn_ref_label') }}</div>
+                <div id="upiTxnRefDisplay" class="fw-semibold font-monospace">{{ current_order.payment.upi_txn_ref if current_order.payment else '—' }}</div>
+              </div>
+            </div>
+
+            <div id="upiLiveStatusAlert" class="alert alert-info py-2 small mb-3">
+              {{ t('upi.status_waiting') }}
+            </div>
+
+            <div id="upiRazorpayWrap" class="mb-3 d-none">
+              <button type="button" id="upiRazorpayBtn" class="btn btn-primary w-100 rounded-1 fw-semibold py-2">
+                <i class="bi bi-lightning-charge-fill me-1"></i>{{ t('upi.open_razorpay') }}
+              </button>
+            </div>
+
+            <div id="upiAppsSection" class="mb-3">
+              <div class="small fw-semibold text-uppercase text-muted mb-2">{{ t('upi.choose_app') }}</div>
+              <div class="row g-2">
+                <div class="col-6">
+                  <a id="upiLinkGpay" href="#" class="btn btn-outline-dark w-100 rounded-1 small fw-semibold py-2 upi-intent-link" data-upi-app="gpay">
+                    <i class="bi bi-google me-1 text-primary"></i>{{ t('upi.btn_gpay') }}
+                  </a>
+                </div>
+                <div class="col-6">
+                  <a id="upiLinkPhonepe" href="#" class="btn btn-outline-dark w-100 rounded-1 small fw-semibold py-2 upi-intent-link" data-upi-app="phonepe">
+                    <i class="bi bi-phone-fill me-1 text-indigo"></i>{{ t('upi.btn_phonepe') }}
+                  </a>
+                </div>
+                <div class="col-6">
+                  <a id="upiLinkPaytm" href="#" class="btn btn-outline-dark w-100 rounded-1 small fw-semibold py-2 upi-intent-link" data-upi-app="paytm">
+                    <i class="bi bi-wallet2 me-1 text-info"></i>{{ t('upi.btn_paytm') }}
+                  </a>
+                </div>
+                <div class="col-6">
+                  <a id="upiLinkBhim" href="#" class="btn btn-outline-dark w-100 rounded-1 small fw-semibold py-2 upi-intent-link" data-upi-app="bhim">
+                    <i class="bi bi-bank2 me-1 text-success"></i>{{ t('upi.btn_bhim') }}
+                  </a>
+                </div>
+                <div class="col-12">
+                  <a id="upiLinkOther" href="#" class="btn btn-outline-secondary w-100 rounded-1 small fw-semibold py-2 upi-intent-link" data-upi-app="other">
+                    <i class="bi bi-grid-fill me-1"></i>{{ t('upi.btn_other') }}
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div id="upiQrFallbackSection" class="border rounded-1 p-3 text-center mb-3" style="background: #fff;">
+              <div class="small fw-semibold mb-2">{{ t('upi.no_app_qr_title') }}</div>
+              <img id="upiQrImage" src="" alt="UPI Payment QR" class="img-fluid rounded-1 border p-1 mb-2 d-none" style="max-width: 190px; background: #fff;">
+              <div class="d-flex justify-content-center align-items-center gap-2 mb-2">
+                <span id="upiVpaDisplay" class="badge bg-light text-dark border font-monospace"></span>
+                <button type="button" id="copyUpiVpaBtn" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-1">{{ t('upi.copy_upi_id') }}</button>
+              </div>
+              <p id="upiFallbackHint" class="text-muted mb-0" style="font-size: 0.78rem;">{{ t('upi.no_app_fallback_hint') }}</p>
+            </div>
+
+            <div class="d-grid gap-2">
+              <button type="button" id="upiCheckReturnBtn" class="btn btn-outline-success btn-sm rounded-1 fw-semibold">
+                <i class="bi bi-arrow-repeat me-1"></i>{{ t('upi.btn_i_returned') }}
+              </button>
+              <div class="d-flex gap-2">
+                <button type="button" id="upiCancelBtn" class="btn btn-outline-secondary btn-sm flex-fill rounded-1">
+                  {{ t('upi.btn_cancel_payment') }}
+                </button>
+                <button type="button" id="upiFailBtn" class="btn btn-outline-danger btn-sm flex-fill rounded-1">
+                  {{ t('upi.btn_report_failed') }}
+                </button>
+              </div>
+              <a id="upiModalInvoiceLink" href="{{ url_for('customer.order_invoice', order_code=current_order.order_code, token=current_order.tracking_token) }}" class="btn btn-success btn-sm rounded-1 d-none">
+                <i class="bi bi-file-earmark-check me-1"></i>{{ t('track.view_invoice') }}
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById("orderReviewForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const msgEl = document.getElementById("reviewResultMsg");
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    try {
+      const resp = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({
+          order_code: form.dataset.orderCode,
+          tracking_token: form.dataset.trackingToken || "",
+          rating: Number(document.getElementById("reviewRatingInput").value),
+          comment: document.getElementById("reviewCommentInput").value.trim(),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Error");
+      window.location.reload();
+    } catch (err) {
+      msgEl.textContent = err.message;
+      msgEl.className = "small text-danger mt-2";
+    }
+  });
+</script>
+{% endblock %}

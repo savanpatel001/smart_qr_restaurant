@@ -1,0 +1,256 @@
+{% extends "manager/base_manager.html" %}
+{% block title %}{{ t('manager.menu') }} — {{ restaurant.brand }}{% endblock %}
+{% block mgr_heading %}{{ t('manager.menu') }}{% endblock %}
+
+{% block mgr_content %}
+<div class="mgr-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <h6 class="fw-bold mb-0">{{ t('admin.food_categories', count=categories|length) }}</h6>
+      <small class="text-muted">{{ t('admin.food_categories_sub') }}</small>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#mgrAddCategoryModal">
+        <i class="bi bi-folder-plus me-1"></i>{{ t('admin.add_category') }}
+      </button>
+      <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#mgrAddFoodModal">
+        <i class="bi bi-plus-lg me-1"></i>{{ t('admin.add_dish') }}
+      </button>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% for cat in categories %}
+    <div class="border rounded-1 px-3 py-1 d-inline-flex align-items-center gap-2 bg-light small">
+      <i class="bi {{ cat.icon }}"></i>
+      <span class="fw-semibold">{{ cat.localized_name(current_lang) }}</span>
+      <span class="text-muted">({{ cat.items|length }})</span>
+      {% if not cat.items %}
+      <form method="POST" action="{{ url_for('manager.delete_category', cat_id=cat.id) }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-link btn-sm p-0 text-danger"><i class="bi bi-x"></i></button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="mgr-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h6 class="fw-bold mb-0">{{ t('admin.menu_catalog', count=menu_items|length) }}</h6>
+      <small class="text-muted"><span id="mgrVisibleFoodCount">{{ t('admin.showing_count', count=menu_items|length) }}</span></small>
+    </div>
+    <div class="d-flex gap-2">
+      <input type="search" id="mgrFoodSearch" class="form-control form-control-sm" style="width: 220px;" placeholder="{{ t('admin.filter_dishes') }}">
+      <select id="mgrCatFilter" class="form-select form-select-sm" style="width: 180px;">
+        <option value="all">{{ t('admin.all_categories') }}</option>
+        {% for cat in categories %}
+        <option value="{{ cat.name }}">{{ cat.localized_name(current_lang) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>{{ t('track.dish') }}</th>
+          <th>{{ t('admin.category') }}</th>
+          <th>{{ t('admin.price') }}</th>
+          <th>{{ t('food.spice_label', level='') }}</th>
+          <th>{{ t('admin.status') }}</th>
+          <th class="text-end">{{ t('common.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in menu_items %}
+        {% set dish_name = item.localized_name(current_lang) %}
+        <tr data-mgr-food-row data-name="{{ dish_name|lower }} {{ item.name|lower }}" data-cat="{{ item.category.name }}">
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <img src="{{ url_for('static', filename=item.image_path) }}" alt="{{ dish_name }}" class="rounded-1 object-fit-cover" width="44" height="44">
+              <div>
+                <div class="fw-bold">{{ dish_name }} {% if item.is_bestseller %}<span class="badge bg-dark-subtle text-dark">Top</span>{% endif %}</div>
+                <div class="text-muted text-truncate" style="max-width: 260px;">{{ item.localized_short_desc(current_lang) }}</div>
+              </div>
+            </div>
+          </td>
+          <td>{{ item.category.localized_name(current_lang) }}</td>
+          <td class="fw-bold font-mono-num">{{ format_currency(item.price, restaurant.currency) }}</td>
+          <td>{{ item.spice_level }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('manager.toggle_food_availability', item_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm {% if item.is_available %}bg-success-subtle text-success border border-success-subtle{% else %}btn-secondary{% endif %}">
+                {{ t('admin.available') if item.is_available else t('common.sold_out') }}
+              </button>
+            </form>
+          </td>
+          <td class="text-end">
+            {% set ns = namespace(addon_lines=[]) %}
+            {% for a in item.addons %}
+              {% set _ = ns.addon_lines.append(a.get('name', '') ~ ' | ' ~ a.get('name_gu', '') ~ ' | ' ~ a.get('name_hi', '') ~ ' | ' ~ ('%.2f'|format(a.get('price', 0)))) %}
+            {% endfor %}
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    data-mgr-edit-food
+                    data-id="{{ item.id }}"
+                    data-name="{{ item.name }}"
+                    data-name-gu="{{ item.name_gu }}"
+                    data-name-hi="{{ item.name_hi }}"
+                    data-cat="{{ item.category_id }}"
+                    data-price="{{ '%.2f'|format(item.price) }}"
+                    data-prep="{{ item.prep_time }}"
+                    data-calories="{{ item.calories }}"
+                    data-spice="{{ item.spice_level }}"
+                    data-allergens="{{ item.allergens|join(', ') }}"
+                    data-addons="{{ ns.addon_lines|join('\n') }}"
+                    data-dietary="{{ 'veg' if item.is_veg else 'nonveg' }}"
+                    data-desc="{{ item.description }}"
+                    data-desc-gu="{{ item.description_gu }}"
+                    data-desc-hi="{{ item.description_hi }}"
+                    data-available="{{ '1' if item.is_available else '0' }}"
+                    data-bestseller="{{ '1' if item.is_bestseller else '0' }}"
+                    data-bs-toggle="modal"
+                    data-bs-target="#mgrEditFoodModal">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <form method="POST" action="{{ url_for('manager.delete_food_item', item_id=item.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="mgrAddCategoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('manager.create_category') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h6 class="modal-title fw-bold">{{ t('admin.create_category') }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-2"><label class="form-label small fw-semibold">{{ t('admin.cat_name_en') }}</label><input type="text" name="name" class="form-control form-control-sm" required></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">{{ t('admin.cat_name_gu') }}</label><input type="text" name="name_gu" class="form-control form-control-sm"></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">{{ t('admin.cat_name_hi') }}</label><input type="text" name="name_hi" class="form-control form-control-sm"></div>
+        <div><label class="form-label small fw-semibold">{{ t('admin.description') }}</label><input type="text" name="description" class="form-control form-control-sm"></div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-sm btn-dark">{{ t('admin.create_category') }}</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Dish Modal -->
+<div class="modal fade" id="mgrAddFoodModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('manager.create_food_item') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h6 class="modal-title fw-bold">{{ t('admin.add_dish') }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-2 small">
+          <div class="col-md-7"><label class="form-label fw-semibold">{{ t('admin.dish_name') }}</label><input type="text" name="name" class="form-control form-control-sm" required></div>
+          <div class="col-md-5"><label class="form-label fw-semibold">{{ t('admin.category') }}</label><select name="category_id" class="form-select form-select-sm">{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.localized_name(current_lang) }}</option>{% endfor %}</select></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">{{ t('admin.dish_name_gu') }}</label><input type="text" name="name_gu" class="form-control form-control-sm"></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">{{ t('admin.dish_name_hi') }}</label><input type="text" name="name_hi" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.price') }}</label><input type="number" step="0.01" name="price" class="form-control form-control-sm" required></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.prep_time') }}</label><input type="text" name="prep_time" value="12-15 min" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.calories') }}</label><input type="text" name="calories" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.spice_level') }}</label><select name="spice_level" class="form-select form-select-sm"><option>None</option><option selected>Mild</option><option>Medium</option><option>Hot</option></select></div>
+          <div class="col-md-4"><label class="form-label fw-semibold">{{ t('admin.dietary_type') }}</label><select name="dietary" class="form-select form-select-sm"><option value="veg">{{ t('common.vegetarian') }}</option><option value="nonveg">{{ t('common.non_vegetarian') }}</option></select></div>
+          <div class="col-md-8"><label class="form-label fw-semibold">{{ t('admin.allergens') }}</label><input type="text" name="allergens" class="form-control form-control-sm"></div>
+          <div class="col-12"><label class="form-label fw-semibold">{{ t('admin.desc_en') }}</label><textarea name="description" class="form-control form-control-sm" rows="2"></textarea></div>
+          <div class="col-12"><label class="form-label fw-semibold">{{ t('admin.addons_label') }}</label><textarea name="addons_text" class="form-control form-control-sm" rows="2"></textarea></div>
+          <div class="col-md-7"><label class="form-label fw-semibold">{{ t('admin.upload_image') }}</label><input type="file" name="image" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp"></div>
+          <div class="col-md-5 d-flex align-items-end"><label class="form-check"><input type="checkbox" class="form-check-input" name="is_bestseller" value="true"> <span class="form-check-label">{{ t('admin.is_bestseller') }}</span></label></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-sm btn-dark">{{ t('admin.create_dish') }}</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Dish Modal -->
+<div class="modal fade" id="mgrEditFoodModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form class="modal-content" id="mgrEditFoodForm" method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header"><h6 class="modal-title fw-bold">{{ t('admin.edit_dish') }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-2 small">
+          <div class="col-md-7"><label class="form-label fw-semibold">{{ t('admin.dish_name') }}</label><input type="text" id="mgrEditName" name="name" class="form-control form-control-sm" required></div>
+          <div class="col-md-5"><label class="form-label fw-semibold">{{ t('admin.category') }}</label><select id="mgrEditCat" name="category_id" class="form-select form-select-sm">{% for cat in categories %}<option value="{{ cat.id }}">{{ cat.localized_name(current_lang) }}</option>{% endfor %}</select></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">{{ t('admin.dish_name_gu') }}</label><input type="text" id="mgrEditNameGu" name="name_gu" class="form-control form-control-sm"></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">{{ t('admin.dish_name_hi') }}</label><input type="text" id="mgrEditNameHi" name="name_hi" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.price') }}</label><input type="number" step="0.01" id="mgrEditPrice" name="price" class="form-control form-control-sm" required></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.prep_time') }}</label><input type="text" id="mgrEditPrep" name="prep_time" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.calories') }}</label><input type="text" id="mgrEditCal" name="calories" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">{{ t('admin.spice_level') }}</label><select id="mgrEditSpice" name="spice_level" class="form-select form-select-sm"><option>None</option><option>Mild</option><option>Medium</option><option>Hot</option></select></div>
+          <div class="col-md-4"><label class="form-label fw-semibold">{{ t('admin.dietary_type') }}</label><select id="mgrEditDietary" name="dietary" class="form-select form-select-sm"><option value="veg">{{ t('common.vegetarian') }}</option><option value="nonveg">{{ t('common.non_vegetarian') }}</option></select></div>
+          <div class="col-md-8"><label class="form-label fw-semibold">{{ t('admin.allergens') }}</label><input type="text" id="mgrEditAllergens" name="allergens" class="form-control form-control-sm"></div>
+          <div class="col-12"><label class="form-label fw-semibold">{{ t('admin.desc_en') }}</label><textarea id="mgrEditDesc" name="description" class="form-control form-control-sm" rows="2"></textarea></div>
+          <div class="col-12"><label class="form-label fw-semibold">{{ t('admin.addons_label') }}</label><textarea id="mgrEditAddons" name="addons_text" class="form-control form-control-sm" rows="2"></textarea></div>
+          <div class="col-md-5"><label class="form-label fw-semibold">{{ t('admin.replace_image') }}</label><input type="file" name="image" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp"></div>
+          <div class="col-md-3 d-flex align-items-end"><label class="form-check"><input type="checkbox" class="form-check-input" id="mgrEditAvail" name="is_available" value="true"> <span class="form-check-label">{{ t('admin.available') }}</span></label></div>
+          <div class="col-md-4 d-flex align-items-end"><label class="form-check"><input type="checkbox" class="form-check-input" id="mgrEditBest" name="is_bestseller" value="true"> <span class="form-check-label">{{ t('admin.is_bestseller') }}</span></label></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-sm btn-dark">{{ t('admin.save_changes') }}</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block mgr_scripts %}
+<script>
+  (function () {
+    const search = document.getElementById("mgrFoodSearch");
+    const cat = document.getElementById("mgrCatFilter");
+    const rows = document.querySelectorAll("[data-mgr-food-row]");
+    const cnt = document.getElementById("mgrVisibleFoodCount");
+    function filter() {
+      const q = (search?.value || "").trim().toLowerCase();
+      const c = cat?.value || "all";
+      let visible = 0;
+      rows.forEach((r) => {
+        const show = (!q || r.dataset.name.includes(q)) && (c === "all" || r.dataset.cat === c);
+        r.classList.toggle("d-none", !show);
+        if (show) visible++;
+      });
+      if (cnt && window.I18N?.admin?.showing_count) {
+        cnt.textContent = window.I18N.admin.showing_count.replace("{count}", visible);
+      } else if (cnt) {
+        cnt.textContent = `Showing ${visible} dish(es)`;
+      }
+    }
+    search?.addEventListener("input", filter);
+    cat?.addEventListener("change", filter);
+
+    document.querySelectorAll("[data-mgr-edit-food]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const form = document.getElementById("mgrEditFoodForm");
+        form.action = `/manager/menu/items/${btn.dataset.id}/edit`;
+        document.getElementById("mgrEditName").value = btn.dataset.name || "";
+        document.getElementById("mgrEditNameGu").value = btn.dataset.nameGu || "";
+        document.getElementById("mgrEditNameHi").value = btn.dataset.nameHi || "";
+        document.getElementById("mgrEditCat").value = btn.dataset.cat || "";
+        document.getElementById("mgrEditPrice").value = btn.dataset.price || "";
+        document.getElementById("mgrEditPrep").value = btn.dataset.prep || "";
+        document.getElementById("mgrEditCal").value = btn.dataset.calories || "";
+        document.getElementById("mgrEditSpice").value = btn.dataset.spice || "Mild";
+        document.getElementById("mgrEditAllergens").value = btn.dataset.allergens || "";
+        document.getElementById("mgrEditAddons").value = btn.dataset.addons || "";
+        document.getElementById("mgrEditDietary").value = btn.dataset.dietary || "veg";
+        document.getElementById("mgrEditDesc").value = btn.dataset.desc || "";
+        document.getElementById("mgrEditAvail").checked = btn.dataset.available === "1";
+        document.getElementById("mgrEditBest").checked = btn.dataset.bestseller === "1";
+      });
+    });
+  })();
+</script>
+{% endblock %}
